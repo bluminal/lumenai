@@ -21,6 +21,7 @@ Automatically identify and execute the next highest-priority tasks from the impl
 | `--loop-isolated` | Fresh-subagent isolation mode per iteration. | off (shared-context default) | No |
 | `--name <slug>` | User-supplied loop-id slug `^[a-z0-9][a-z0-9-]{0,63}$`. | auto: `<command-slug>-<4-char-hex>` | No |
 | `--auto-decide` | Take the recommended option at discretionary decision points instead of asking, and record each one (see Auto-Decide Mode). Never applies to `[H]` approval (Step 7). | off | No |
+| `--allow-skip` | Skip blocked tasks (unmet dependency, unapproved `[H]` gate) and keep walking the ranked list until `concurrent_tasks` actionable ones are found; report each skip. | off | No |
 | `--profile <economy\|balanced\|premium>` | Override `models.profile` for spawned reviewers (see Model Resolution). | `models.profile` config (`balanced`) | No |
 | `--in-cloud` | Force cloud execution for this call's parallel Tech Lead workers (FR-CA3). | off | No |
 | `--in-workspace` | Run each worker in a child workspace of the Orca or Herdr session you are in (FR-HW1). | off | No |
@@ -186,6 +187,10 @@ Mark completed tasks as "done" in the implementation plan with:
 Update the project instruction file (`CLAUDE.md` on Claude Code; otherwise the first of `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.hermes.md` that exists) with any build/test optimization insights discovered.
 
 Under `--loop`, follow the loop protocol you loaded.
+
+## Allow-Skip Mode
+
+When `--allow-skip` is set, Read `${CLAUDE_PLUGIN_ROOT}/docs/next-priority-allow-skip.md` before Step 1 and follow it. On other hosts, use the installed plugin root.
 
 ## Auto-Decide Mode
 
