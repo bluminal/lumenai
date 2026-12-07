@@ -102,6 +102,18 @@ export const SELECT_SCHEMA = {
     remaining: { type: 'array', items: { type: 'string' } },
     milestone: { type: 'string' },
     milestone_remaining: { type: 'array', items: { type: 'string' } },
+    // Only populated under --allow-skip; optional so the default path is unchanged.
+    skipped: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['id', 'blocked_by'],
+        properties: {
+          id: { type: 'string' },
+          blocked_by: { type: 'string' },
+        },
+      },
+    },
   },
 };
 
@@ -181,6 +193,14 @@ export const SELECT_FIELD_RULES = [
   'tasks: actionable tasks from that milestone only (not done, every dependency done, and not merely awaiting an [H] sign-off), chosen by the rules above. Copy id, title, and milestone; line is the 1-based line number of the task row in the plan; copy description and every acceptance criterion with its [T]/[H]/[O] tag verbatim into criteria.',
   'blocked_on_human: each task whose work is complete but which still awaits an [H] approval; id is the task id and question is the [H] criterion text.',
   'done: true only when remaining is empty. idle: true when no task is actionable and nothing awaits an [H] approval. summary: one sentence.',
+];
+
+// Appended to the select prompt only under --allow-skip; overrides the
+// milestone-only `tasks` rule above (mirrors next-priority.md "Allow-skip").
+export const ALLOW_SKIP_RULES = [
+  '--allow-skip is ON. Walk the ranked list downward and SKIP any task that cannot be picked up and finished automatically: an unsatisfied dependency (itself not done), a task awaiting [H] sign-off before it can start, or one explicitly marked blocked. Keep walking until you have the maximum number of actionable, mutually independent tasks, or the list runs out.',
+  'This overrides "tasks: ... from that milestone only": if the earliest milestone has no actionable task, take actionable tasks from the next milestone that has one, but never leave the current phase.',
+  'skipped: one entry per task you passed over while walking the ranked list: id, and blocked_by (the unmet dependency id or the reason, one short phrase).',
 ];
 
 export const JUDGE_INTRO = {
@@ -269,6 +289,7 @@ export function emptySelection(notes) {
     blocked_on_human: [],
     summary: '',
     tasks: [],
+    skipped: [],
     remaining: [],
     milestone: null,
     milestone_remaining: [],
@@ -290,6 +311,7 @@ export function validateArgs(raw) {
     planPath: null,
     requirementsPath: null,
     concurrentTasks: null,
+    allowSkip: false,
     summary: null,
     report: null,
     prompt: null,
@@ -328,6 +350,7 @@ export function validateArgs(raw) {
   if (cmd !== 'next-priority' && args.summary === null) return fail('summary is required');
   if (cmd === 'loop' && args.prompt === null && args.promptFile === null) return fail('prompt or promptFile is required');
   if (cmd === 'next-priority') {
+    args.allowSkip = src.allowSkip === true;
     const n = src.concurrentTasks;
     if (n === undefined || n === null) {
       args.concurrentTasks = 3;
@@ -352,6 +375,7 @@ export function buildSelectPrompt(a) {
     ...NEXT_PRIORITY_SELECTION_RULES.map((rule) => '- ' + rule),
     ...NEXT_PRIORITY_CRITICAL_RULES,
     ...SELECT_FIELD_RULES,
+    ...(a.allowSkip ? ALLOW_SKIP_RULES : []),
   ].join('\n');
 }
 
@@ -457,7 +481,7 @@ export function normalizeSelection(raw, a) {
       continue;
     }
     const taskMilestone = typeof item.milestone === 'string' ? item.milestone.trim() : '';
-    if (milestone !== null && taskMilestone !== milestone) {
+    if (!(a && a.allowSkip) && milestone !== null && taskMilestone !== milestone) {
       notes.push(`task ${id} dropped: outside milestone ${milestone}`);
       continue;
     }
@@ -477,6 +501,13 @@ export function normalizeSelection(raw, a) {
     notes.push(`tasks capped at ${cap}; dropped: ${kept.slice(cap).map((t) => t.id).join(', ')}`);
   }
 
+  const skipped = [];
+  for (const item of Array.isArray(raw.skipped) ? raw.skipped : []) {
+    const id = isPlainObject(item) ? trimmedString(item.id) : null;
+    if (id === null || !remainingSet.has(id) || skipped.some((x) => x.id === id)) continue;
+    skipped.push({ id, blocked_by: trimmedString(item.blocked_by) || '' });
+  }
+
   const done = remaining.length === 0 && tasks.length === 0 && blocked.length === 0;
   if (raw.done !== done) notes.push(`contradiction: raw done=${raw.done} but computed done=${done}`);
   const idle = !done && tasks.length === 0 && blocked.length === 0;
@@ -488,6 +519,7 @@ export function normalizeSelection(raw, a) {
     blocked_on_human: blocked,
     summary: clampSummary(raw.summary),
     tasks,
+    skipped: a && a.allowSkip ? skipped : [],
     remaining,
     milestone,
     milestone_remaining: milestoneRemaining,
@@ -523,6 +555,7 @@ export function normalizeJudgment(raw, a) {
     blocked_on_human: blocked,
     summary: clampSummary(raw.summary),
     tasks: [],
+    skipped: [],
     remaining,
     milestone: null,
     milestone_remaining: [],
@@ -579,6 +612,7 @@ export function buildResult(a, decision, sel, extraNotes = []) {
       summary: sel ? sel.summary : '',
     },
     tasks: sel ? sel.tasks : [],
+    skipped: sel && Array.isArray(sel.skipped) ? sel.skipped : [],
     milestone: sel ? sel.milestone : null,
     milestone_remaining: sel ? sel.milestone_remaining : [],
     remaining_count: sel ? sel.remaining.length : 0,

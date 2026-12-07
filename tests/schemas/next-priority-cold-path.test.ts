@@ -41,10 +41,15 @@ const BASELINE = 26_426;
 // 783 B: the --in-workspace row, the resolution rule and Read gate, and the
 // Claude Code isolation rule, which is the default Claude Code local path.
 const HOST_CHECKOUT_DELTA = 289 + 783;
-const BUDGET = BASELINE - 7_613 + HOST_CHECKOUT_DELTA;
-const CLOUD_DELTA = 579 + HOST_CHECKOUT_DELTA;
-const NP_CAP = 15_729 + HOST_CHECKOUT_DELTA;
-const LW_CAP = 3_084;
+// --allow-skip moved its rules to the cold-path doc docs/next-priority-allow-skip.md.
+// What stays inline: the parameter row and the Read gate in next-priority.md
+// (+383 B), and the allowSkip hand-off to the engine in loop-workflow.md (+79 B).
+const ALLOW_SKIP_NP = 383;
+const ALLOW_SKIP_LW = 79;
+const BUDGET = BASELINE - 7_613 + HOST_CHECKOUT_DELTA + ALLOW_SKIP_NP + ALLOW_SKIP_LW;
+const CLOUD_DELTA = 579 + HOST_CHECKOUT_DELTA + ALLOW_SKIP_NP;
+const NP_CAP = 15_729 + HOST_CHECKOUT_DELTA + ALLOW_SKIP_NP;
+const LW_CAP = 3_084 + ALLOW_SKIP_LW;
 
 const SEP = '<!-- premove-block -->\n';
 const S1_OLD = '2. **Execute Workflow §1–§9 below in full.**';
@@ -81,7 +86,7 @@ function premoveBlocks(): string[] {
 
 describe('Task 59 (FR-HM19, D34): next-priority cold-path split and Claude-path budget', () => {
   it('next-priority.md plus docs/engines/loop-workflow.md is at most 26,426 - 8,192 = 18,234 bytes (AC2)', () => {
-    expect(BUDGET).toBe(18_813 + HOST_CHECKOUT_DELTA);
+    expect(BUDGET).toBe(18_813 + HOST_CHECKOUT_DELTA + ALLOW_SKIP_NP + ALLOW_SKIP_LW);
     expect(size(NP_PATH) + size(LW_PATH)).toBeLessThanOrEqual(BUDGET);
   });
 
