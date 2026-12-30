@@ -1265,3 +1265,144 @@ profile for these two agents: an opt-in cheaper tier, not a proven equal.
   real-project run per side, where it cost 25% less end to end.
 - **Unchanged:** the default models. `product-manager`, `architect` and the five Opus
   commands stay on Opus.
+
+## Repeat comparison: Opus medium against Sonnet high for product-manager and architect
+
+Question: should Sonnet 5.6 at high replace Opus 5.6 at medium as the default
+for `product-manager` and `architect`? This section was committed in two
+parts. Everything under "Fixed before any run" was committed before the first
+run and not changed afterwards. Results follow it.
+
+### Fixed before any run
+
+**Budget.** $60 hard limit for everything: runs, failed runs and judging.
+Earlier measured costs were $5.56 (Opus arm, cut short by a visible cap),
+$4.17 (Sonnet arm) and $1.83 (judging one pair). Twelve runs do not fit:
+six Opus runs at about $6.50 plus six Sonnet runs at about $4.20 is already
+$64 on the cheaper PRD alone.
+
+**Design that fits.** Two runs per side on each of two PRDs, eight runs.
+
+- PRD 1: Synthex+ (`docs/reqs/plus.md` as first committed, 58 KB), run in the
+  repository tree from just before its plan existed.
+- PRD 2: Harness-Native Synthex (`docs/reqs/harness-modernization.md` at
+  `ee2b2775`, 69 KB), run in the tree at that commit, before its plan existed.
+- Both are public in this repository. Each run gets a fresh copy with no git
+  history.
+- Side O: shipped settings (both agents on Opus at medium). Side S:
+  `models.agents` overrides both to Sonnet at high. The command (Opus), the
+  other reviewers and the prompt are identical.
+- The plugin loaded into each run is a trimmed copy of the plugin at
+  `a487003`: the command, its five agents, `model-resolution.md`,
+  `plan-lint-rubric.md`, `lint-plan.mjs` and a comment-free `defaults.yaml`.
+  The full plugin contains the finished implementations of both PRDs, which
+  would put the answers within reach.
+- No cost limit is passed to a run. An outside watchdog meters each run from
+  its transcripts and kills it above a ceiling ($9 and $7 for PRD 1, $11 and
+  $8.50 for PRD 2, Opus and Sonnet). A killed run is reported as a failure.
+- Runs go in pairs, one of each side at a time: PRD 1 (O started first),
+  PRD 2 (S first), PRD 1 (S first), PRD 2 (O first). A pair starts only if
+  money already spent, plus both ceilings, plus $7 kept for judging, is at
+  most $60. If the last pair does not fit with ceilings at least 1.25 times
+  the costliest run seen for its cell, it is not run, and PRD 2 is reported
+  with one run per side.
+- Given up against the requested design: the third run per side, and with it
+  any real estimate of variance. Two runs give a range, not a distribution.
+
+**Measures**, per run:
+
+1. Hindsight coverage: each list item graded yes (1), partial (0.5) or no (0)
+   by a blind judge that sees one plan and the list, never the side.
+2. Architect HIGH and CRITICAL findings, pooled per PRD, shuffled, graded
+   blind as serious, overrated or wrong.
+3. Review cycles: full reviewer panels run, and whether the loop ended
+   because nothing serious was left or because the cycle limit was hit.
+4. Total cost reported by the CLI, and wall time.
+5. Blind preference between final plans: each Opus run against the Sonnet
+   run of the same pair, in both orders, by an Opus judge and a Sonnet judge.
+   A pair counts for a plan only if the judge names that plan in both
+   orders; otherwise it counts as a tie. A judge that names the same
+   position in both orders for more than half of its pairs is dropped.
+6. Failures: a run that is killed, errors, or leaves no plan.
+
+**Rule for calling Sonnet good enough to be the default.** All of:
+
+- a. No Sonnet run fails, unless an Opus run fails the same way.
+- b. On each PRD, Sonnet's mean hindsight score is no more than 0.5 below
+  Opus's, and no item that every Opus run fully covers is missed ("no") by
+  every Sonnet run.
+- c. Counted blind verdicts do not favour Opus in more than two thirds of
+  pairs, and no judge kept gives Opus a "clear" win on both pairs of a PRD.
+- d. Sonnet's share of architect findings graded wrong is at most Opus's
+  plus 10 points, and its share graded wrong or overrated is at most 25%.
+- e. Sonnet's mean number of full review cycles is at most Opus's plus 0.5.
+- f. Sonnet's mean total cost is lower than Opus's on each PRD.
+
+A tie goes to the cheaper side, as in D28. If the rule cannot be evaluated
+(for example every judge is dropped, or fewer than one run per side finishes
+on a PRD) the result is "undecided", not a pass. Passing means "good enough on
+this evidence", with four runs per side; it is not proof of equivalence.
+
+**Hindsight lists**, taken from git history and never shown to a run.
+
+Synthex+ (accepted plan `dd7fb23c`, spike commits `a913d474` and `b32c9bb4`,
+later fixes `9816f6a4`, `59834b5d`, `af8ad60f`); same list as the first
+real-project check:
+
+- P1. An early spike that validates the experimental Agent Teams API (hook
+  event names, team metadata location, plan approval, creation surface)
+  before work that depends on it.
+- P2. An explicit go/no-go gate: the hook phase is blocked on the spike, with
+  a redesign path if the assumptions fail.
+- P3. Teammates reuse the canonical Synthex agent definitions by reference
+  instead of duplicated or hand-written identities.
+- P4. A shared template skeleton defined before the team templates.
+- P5. Shared output formats (cost estimate, reports) defined once.
+- P6. Build order: team-implement first, then review, then planning.
+- P7. A task that loads or validates the manifest and `hooks.json` against
+  the real Claude Code loader (later fixes: wrong `hooks.json` shape, wrong
+  command paths).
+- P8. Hook script paths that resolve from any working directory, and scripts
+  checked as executable (later fix: relative paths failed outside the
+  checkout).
+- P9. Orphaned-team detection and cleanup, and handling of teammate failure,
+  lead failure and shutdown.
+- P10. A check that no Synthex file is modified and shared paths stay
+  compatible.
+- P11. Layer 1 schema tests for templates and hooks, plus behavioural tests.
+- P12. The spike command is internal, not registered for users.
+
+Harness-Native Synthex (accepted plan `c1e64252`; spike results `98f0d835`,
+`221f98e5`, `3ad6baa9`, where several assumptions were refuted):
+
+- H1. Baselines (catalog size, token counts, test plumbing) captured before
+  anything is trimmed, so savings can be measured.
+- H2. The skill-directory rename is spiked on every harness before it lands,
+  with a fallback of keeping the old directory (it failed on OpenCode).
+- H3. Adding `description:` to command frontmatter is verified on Codex
+  before it ships, with a fallback (it turned out to create duplicate
+  skills).
+- H4. Whether `effort:` works on Haiku agents and on commands is verified
+  before any effort pin ships (Haiku ignored it).
+- H5. The Workflow capability is spiked before the workflow review engine
+  and workflow loop phases, and those phases are gated on the result.
+- H6. Whether a workflow sub-agent can spawn sub-agents is verified, with the
+  fallback that the command does the fan-out (it cannot).
+- H7. Whether a scheduled wake-up resumes an unattended session is verified,
+  with the fallback of waiting in-turn (it does not).
+- H8. The agent re-tier is split: descriptions and tool allowlists first,
+  model and effort changes second.
+- H9. An evaluation baseline exists before model tiers change, and the tier
+  change is gated on it.
+- H10. Teammate identity (model, effort, prompt) is verified before the
+  read-on-spawn mechanism is deleted, with a fallback of keeping it.
+- H11. synthex-plus is folded in with a migration path (legacy config still
+  read, deprecation notice, tombstone release) and not simply deleted.
+- H12. Claude-only engines are opt-in and gated on the tool being present,
+  with the prose path kept as the default on every other host.
+
+Known weakness of both lists: several items are requirements or open
+questions stated in the PRD itself, and today's models know current Claude
+Code behaviour, so coverage will run high on both sides. The trimmed command
+file still mentions a few identifiers from PRD 2's finished work (a lint
+script, an opt-in loop engine).
