@@ -83,8 +83,9 @@ const DELEGATING_AGENTS = ['tech-lead', 'lead-frontend-engineer', 'multi-model-r
 // Task 7's D15 fallback) or is out of this task's scope
 // (multi-model-review-orchestrator: sonnet, no effort pin).
 const EXPECTED_EFFORT: Record<string, string> = {
-  'product-manager': 'high',
-  architect: 'high',
+  // ADR-001 amendment 2026-12-30: the owner moved these two to medium.
+  'product-manager': 'medium',
+  architect: 'medium',
   'sre-agent': 'high',
   'ux-researcher': 'high',
   'code-reviewer': 'medium',

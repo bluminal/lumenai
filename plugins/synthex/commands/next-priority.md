@@ -21,6 +21,7 @@ Automatically identify and execute the next highest-priority tasks from the impl
 | `--loop-isolated` | Fresh-subagent isolation mode per iteration. | off (shared-context default) | No |
 | `--name <slug>` | User-supplied loop-id slug `^[a-z0-9][a-z0-9-]{0,63}$`. | auto: `<command-slug>-<4-char-hex>` | No |
 | `--auto-decide` | Take the recommended option at discretionary decision points instead of asking, and record each one (see Auto-Decide Mode). Never applies to `[H]` approval (Step 7). | off | No |
+| `--allow-skip` | Skip blocked tasks (unmet dependency, unapproved `[H]` gate) and keep walking the ranked list until `concurrent_tasks` actionable ones are found; report each skip. | off | No |
 | `--profile <economy\|balanced\|premium>` | Override `models.profile` for spawned reviewers (see Model Resolution). | `models.profile` config (`balanced`) | No |
 | `--in-cloud` | Force cloud execution for this call's parallel Tech Lead workers (FR-CA3). | off | No |
 | `--in-workspace` | Run each worker in a child workspace of the Orca or Herdr session you are in (FR-HW1). | off | No |
@@ -28,7 +29,7 @@ Automatically identify and execute the next highest-priority tasks from the impl
 
 ### Model Resolution
 
-Each spawned agent's model and effort resolve in this order: `--profile` flag > `models.agents.<name>` > `models.profile` delta > the agent's own frontmatter (FR-HM15, D29). On Claude Code, the resolved values are applied via the Agent tool's per-call `model` override; on every other host, `models`/`hosts.<harness>.models` are advisory only — applied where the host supports per-subagent model selection, otherwise ignored. Standing-pool routing is unaffected: pools never re-spawn, so a profile change reaches only newly spawned agents.
+Each spawned agent's model and effort resolve in this order: `--profile` flag > `models.agents.<name>` > `models.profile` delta > the agent's own frontmatter (FR-HM15, D29). On Claude Code, pass resolved values as the Agent tool's per-call `model` and `effort` parameters; on every other host, `models`/`hosts.<harness>.models` are advisory only — applied where the host supports per-subagent model selection, otherwise ignored. Standing-pool routing is unaffected: pools never re-spawn, so a profile change reaches only newly spawned agents.
 
 ### Execution Environment Resolution
 
@@ -186,6 +187,10 @@ Mark completed tasks as "done" in the implementation plan with:
 Update the project instruction file (`CLAUDE.md` on Claude Code; otherwise the first of `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.hermes.md` that exists) with any build/test optimization insights discovered.
 
 Under `--loop`, follow the loop protocol you loaded.
+
+## Allow-Skip Mode
+
+When `--allow-skip` is set, Read `${CLAUDE_PLUGIN_ROOT}/docs/next-priority-allow-skip.md` before Step 1 and follow it. On other hosts, use the installed plugin root.
 
 ## Auto-Decide Mode
 

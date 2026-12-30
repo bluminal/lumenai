@@ -153,7 +153,7 @@ Agents focused on understanding users, measuring outcomes, and driving improveme
 | `/loop` | Generic looping primitive — loops a prompt (literal or file) until a completion promise is emitted or `--max-iterations` is reached. See "Native Looping" below. | -- |
 | `/list-loops` | Enumerate running and recently-terminal loops in the project. Read-only. | -- |
 | `/cancel-loop` | Cancel a loop by id, or `--all` running loops. Idempotent on terminal-status loops. | -- |
-| `/next-priority` | Execute next highest-priority tasks. Supports `--auto-decide` for unattended runs (see "Autonomous Decisions" below) `--in-cloud` / `execution_environment: cloud` for Cursor cloud subagents (see "Cloud Execution" below), and `--in-workspace` / `execution_environment: workspace` for Orca or Herdr child workspaces (see "Host Workspaces" below). | Tech Lead |
+| `/next-priority` | Execute next highest-priority tasks. Supports `--allow-skip` to skip blocked tasks and keep agents busy (see "Skipping Blocked Tasks" below), `--auto-decide` for unattended runs (see "Autonomous Decisions" below) `--in-cloud` / `execution_environment: cloud` for Cursor cloud subagents (see "Cloud Execution" below), and `--in-workspace` / `execution_environment: workspace` for Orca or Herdr child workspaces (see "Host Workspaces" below). | Tech Lead |
 | `/write-implementation-plan` | Transform PRD into implementation plan | PM + Architect + Design System Agent + Tech Lead |
 | `/review-code` | Multi-perspective code review | Code Reviewer + Security Reviewer + Performance Engineer (opt.) |
 | `/write-adr` | Create Architecture Decision Record | Architect (interactive) |
@@ -299,6 +299,15 @@ Synthex ships generated Cursor subagent wrappers at `plugins/synthex/cursor-agen
 - **Consumer projects:** copy or symlink the plugin's `cursor-agents/` directory to your project `.cursor/agents/` (or merge selected roles). Cursor also loads `.claude/agents/`; these wrappers are the Cursor-frontmatter path.
 
 Foreground vs background remains a per-call Task argument (`run_in_background`) — wrappers never set `is_background`.
+
+## Skipping Blocked Tasks (`--allow-skip`)
+
+By default `/next-priority` takes the top `concurrent_tasks` ranked tasks, so if all of them are blocked (an unmet dependency, an `[H]` gate not yet approved) nothing runs. With `--allow-skip`, it skips those tasks and keeps walking down the ranked list until it finds `concurrent_tasks` actionable, independent tasks. If the current milestone has none, it may take work from the next milestone in the same phase; phase boundaries are never crossed. Every skip is reported (task and blocker) so blocked high-priority work stays visible. Works with `--loop` (skipped-but-blocked tasks next to actionable ones are not an idle iteration), `--in-cloud` and `--in-workspace`.
+
+```
+/synthex:next-priority --allow-skip
+/synthex:next-priority --loop --allow-skip --auto-decide
+```
 
 ## Autonomous Decisions (`--auto-decide`)
 

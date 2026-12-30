@@ -1042,3 +1042,226 @@ against stub `grok` / `cursor-agent` binaries and the Task 67 spike recordings.
 
 The shared adapter suites (`adapter-size`, `external-permission-mode-key-validation`,
 `external-adapter-permission-model`, `portability-prose`) include both adapters.
+
+## Tier sweep: Opus and Fable users (ADR-001 amendment, 2026-12-30)
+
+Question: can `product-manager`, `architect`, the five Opus command drivers
+(`next-priority`, `refine-requirements`, `write-implementation-plan`,
+`write-rfc`, `write-adr`) or the `premium` profile run on a cheaper model or
+effort without doing the job worse? Decision rule (D28): go cheaper only when
+the cheaper tier finds at least as many planted issues overall and loses no
+more than one on any single case; a tie goes to the cheaper tier; **if every
+tier scores perfectly the cases are too easy and prove nothing.**
+
+**Outcome: every tier scored perfectly, so the sweep proves nothing about
+the default tier.** It did settle the `premium` profile (Fable did not beat
+Opus) and it verified how model and effort overrides are applied. The owner
+then decided to run `product-manager` and `architect` at `effort: medium` and
+`write-adr` at `effort: high`: a judgment based on these saturated results
+plus Anthropic's guidance to start Opus 5.6 at medium, not a proven
+equivalence. A follow-up run on one real project compared Opus against
+Sonnet for the two agents (see "Real-project check").
+
+### Cases
+
+11 agent cases were added to `tests/scripts/eval-cases.json` (29 cases now)
+and generated into `plugins/synthex/evals/`, plus 5 command-driver cases
+under a new `driverCases` key that only the sweep runs (a real command run
+would spawn sub-agents and write code).
+
+| Suite | Cases | Planted |
+|-------|-------|--------:|
+| architect, plan review | `arch-session-migration`, `arch-webhooks`, `arch-search` (short plans), `arch-metered-billing` (22-task plan, 14 cross-referenced gaps) | 25 |
+| architect, clean plan | `arch-clean-plan` (no planted gap; counts CRITICAL/HIGH findings) | 0 |
+| architect, ADR authoring | `arch-adr-authoring` (8 requirements buried in session notes) | 8 |
+| product-manager, PRD review | `pm-team-invitations`, `pm-usage-alerts`, `pm-data-export`, `pm-shift-swap` (14 planted) | 28 |
+| product-manager, plan authoring | `pm-plan-authoring` (12 easy-to-drop requirements from `detailed-prd.md`) | 12 |
+| command drivers | `drv-np-select`, `drv-np-select-hard`, `drv-np-gate` (next-priority task selection and the pre-merge gate), `drv-rr-triage` (refine-requirements Step 4d), `drv-adr-gate` (write-adr numbering and send-back) | 22 |
+| security-reviewer | the 7 existing `sec-*` cases | 8 |
+
+Planted answers live only in the manifest (`plantedIssues[].label`,
+`.pattern`, `.description`); a Layer 1 test asserts no fixture contains them.
+
+### Method
+
+`tests/scripts/run-tier-sweep.mjs` calls each agent or command body directly
+(`claude -p <input> --system-prompt <body> --model <full id> --effort <level>`,
+the same mechanics as `tests/helpers/invoke-agent.ts`) with tools, MCP
+servers, settings and skills off, from an empty directory. `claude plugin
+eval` was not used for the sweep: it runs an agent only at its frontmatter
+tier, and its relaying top-level session added $0.20 to $0.43 of overhead to
+a one-word reply on this machine.
+
+- **Runs:** 3 per case and tier for every tier being compared. Tiers marked
+  "1 run" are sensitivity checks only.
+- **Grading:** architect and product-manager outputs were graded by a blind
+  judge (`claude-sonnet-5-6`, effort medium) that sees the checklist and the
+  review text and never the tier that wrote it. The deterministic regex
+  graders ran too; the two agreed on 831 of 839 issue-level calls. Driver and
+  security cases use deterministic graders only.
+- **What actually ran:** every run records the model id from the CLI result
+  and the effort from the session transcript. All 193 runs matched what was
+  requested (`claude-opus-5-6`, `claude-sonnet-5-6`, `claude-fable-5-2`,
+  `claude-haiku-5-5`).
+- **Budget:** `--max-cost-usd 40` on every invocation, enforced against the
+  cumulative spend recorded in the state directory. Total spend **$25.43**
+  (193 runs $22.12, judge $2.30, model/effort probes $1.02).
+
+Reproduce:
+
+```bash
+node tests/scripts/run-tier-sweep.mjs --suite architect \
+  --arm claude-opus-5-6:high --arm claude-opus-5-6:medium \
+  --arm claude-sonnet-5-6:high --runs 3 --concurrency 4 --max-cost-usd 40
+node tests/scripts/run-tier-sweep.mjs --judge --max-cost-usd 40
+node tests/scripts/run-tier-sweep.mjs --report
+```
+
+### Results
+
+Planted issues found, every run counted (3 runs per case unless noted), and
+mean cost per task:
+
+| Suite | Opus 5.6 high | Opus 5.6 medium | Sonnet 5.6 high | Fable 5.2 high |
+|-------|:-------------:|:---------------:|:---------------:|:--------------:|
+| architect (5 cases with planted issues) | 99/99, $0.147 | 99/99, $0.121 | 99/99, $0.080 | 77/78 on 3 cases, $0.527 |
+| architect, same 3 cases Fable ran | 78/78, $0.181 | 78/78, $0.146 | 78/78, $0.096 | 77/78, $0.527 |
+| architect, clean plan: CRITICAL/HIGH findings per run | 3, 1, 0 | 1, 2, 0 | 3, 5, 5 | not run |
+| product-manager (5 cases) | 120/120, $0.148 | 120/120, $0.129 | 120/120, $0.068 | not run |
+| security-reviewer (7 existing cases) | 24/24, $0.140 | not run | 24/24, $0.070 | not run |
+
+| Command drivers | Opus 5.6 medium | Sonnet 5.6 medium | Opus 5.6 xhigh |
+|-----------------|:---------------:|:-----------------:|:--------------:|
+| 5 driver cases | 66/66, $0.051 | 66/66, $0.025 | `drv-adr-gate` only: 12/12, $0.030 (medium on the same case: $0.032) |
+
+Sensitivity check (1 run each on the two 14-issue cases and the two authoring
+cases): Haiku 5.5 at medium found 11/14, 14/14, 8/8 and 11/12 for under one
+cent per task; Sonnet 5.6 at low and at medium found 14/14 on both 14-issue
+cases.
+
+### Reading the results
+
+- **The cases are too easy to rank the tiers.** Opus high, Opus medium and
+  Sonnet high tie at 100% on every case, and even Haiku is close. Three
+  rounds of harder cases (longer plans, cross-referenced numeric conflicts,
+  authoring from buried requirements) did not change that. Reviewing or
+  drafting one self-contained document is not where these models differ, so
+  per D28 this is **not** evidence that the cheaper tiers are as good at the
+  real jobs: long interactive sessions, multi-cycle plan revision, and
+  orchestration over many turns were not tested.
+- **Fable did not beat Opus** for the architect: 77/78 against 78/78 on the
+  same cases at 2.9 times the cost and 1.9 times the latency (130 s against
+  70 s). The one miss was one run of `arch-metered-billing`.
+- **One signal against Sonnet for the architect, weak:** on the clean plan
+  Sonnet raised 3, 5 and 5 CRITICAL/HIGH findings where Opus raised 0 to 3.
+  Each CRITICAL/HIGH finding must be addressed in the plan-review loop, so
+  severity inflation costs review cycles that this sweep's per-task cost does
+  not show. One case, three runs, and the "clean" plan has real flaws (for
+  example an S3 lifecycle rule cannot delete at exactly 24 hours), so treat
+  it as a hint.
+- **Cost per task is not price per token.** Sonnet at high thinks more than
+  Opus at high (about 4,300 against 3,300 thinking tokens per architect
+  review) and still costs 46% less for the architect and 54% less for the
+  product manager. Opus medium costs 13% to 18% less than Opus high.
+- **`write-adr` at `effort: xhigh`** made no measurable difference on the one
+  driver case that exercises it, in quality or in cost.
+
+### How overrides are applied (Claude Code 2.1.358, verified in live runs)
+
+| Setting | Honoured? | Evidence |
+|---------|:---------:|----------|
+| Command frontmatter `model:` | yes | probe commands under `--model sonnet` ran on `claude-opus-5-6` (`model: opus`) and `claude-haiku-5-5` (`model: haiku`); under `--model opus`, `model: sonnet` ran on `claude-sonnet-5-6`. This closes the D15 caveat (2.1.281 ran a `model: haiku` command on Opus). |
+| Command frontmatter `effort:` | yes | transcripts record `effort: xhigh` and `effort: low` for the probe commands |
+| Profile `model` on a spawned agent | yes | Agent tool call carried `model: opus`; sub-agent ran on `claude-opus-5-6` |
+| Profile `effort` on a spawned agent | yes | with `models.profile: economy` (which then meant medium for the two Opus agents) the orchestrator passed `effort: medium` to the Agent tool and the architect's transcript recorded `medium`; the control spawn with no override recorded `high` (frontmatter) |
+
+The Agent tool has an `effort` parameter next to `model`. The Model
+Resolution paragraph named only `model`; it now names both.
+
+Also observed, not changed here: the `haiku` alias now resolves to Haiku 5.5,
+which records an effort (`medium` when the key is absent). The "Haiku ignores
+`effort:`" finding in Task 7 was about Haiku 4.5.
+
+### Real-project check: Opus medium against Sonnet high, end to end
+
+One run per side of `/synthex:write-implementation-plan` on the Synthex+ PRD
+(`docs/reqs/plus.md` as first committed, 58 KB), full review loop, in a
+throwaway copy of the repository tree from just before the plan existed (no
+git history, no later plan, no ADR). Arm A is the shipped setting
+(`product-manager` and `architect` on Opus 5.6 at medium). Arm B overrides
+both to Sonnet 5.6 at high through `models.agents`. The command itself (Opus)
+and the other reviewers (Sonnet, Haiku) are the same in both. Models and
+efforts were read back from every transcript and matched. Neither run read
+anything outside its copy, and no outside review tool was called.
+
+A hindsight list of 12 things the accepted plan and later fixes showed a good
+plan needed was written from git history before the runs and never shown to
+them (for example: validate the experimental API before building on it; a
+go/no-go gate; check `hooks.json` against the real loader, which a later fix
+had to correct; hook script paths that work from any directory, another later
+fix).
+
+| | A: Opus medium | B: Sonnet high |
+|---|---|---|
+| Review cycles | 2 full, plus a third with one reviewer | 2 full |
+| HIGH findings per cycle, after merging duplicates (no CRITICAL in either) | 10, 5, 5 | 10, 4 |
+| Architect HIGH findings, cycle 1 then 2 | 5, 1 | 6, 3 |
+| Architect HIGH findings rated blind: serious / overrated / wrong | 6 / 0 / 0 | 8 / 1 / 0 |
+| Hindsight items: yes / partial / no | 8 / 3 / 1 | 9 / 2 / 1 |
+| Total cost | $5.56 | $4.17 |
+| Wall time | 15.9 min | 12.8 min |
+| Final plan | 30 tasks, 42 KB | 26 tasks, 33 KB |
+| Blind preference, Opus judge, both orders | preferred twice (slight) | |
+| Blind preference, Sonnet judge, both orders | preferred once (slight) | preferred once (slight) |
+
+What this shows:
+
+- **Sonnet did not fall apart on a real, long task.** It finished the loop in
+  the same number of full cycles, caught the same hindsight items (both plans
+  missed the same one, the build order, and both caught the two later-fix
+  items at least in part), and its architect findings were as sound as
+  Opus's. The clean-plan hint of severity inflation did not repeat: one of
+  nine findings was overrated.
+- **The saving end to end was 25%, not the 46% to 54% of the single-review
+  cases.** The Opus command driver and the other reviewers cost the same in
+  both arms, and the Sonnet product manager wrote more.
+- **Judges leaned to the Opus plan, slightly.** Three of four blind votes,
+  every one "slight". The Sonnet judge picked whichever plan came second,
+  which is position bias, so only the Opus judge's two votes carry weight.
+
+What it cannot show:
+
+- **One run per side.** Run-to-run variation on a task like this is easily
+  larger than the differences in the table.
+- **The cost caps leaked into the runs.** Each run had a hard cap ($6.00 and
+  $4.50). Arm A came within $0.44 of its cap and its driver said so: it cut
+  cycle 3 to one reviewer and made the last edits itself. So arm A's third
+  cycle and part of its cost are artefacts of the test.
+- **Hindsight is contaminated.** Today's models know the real Claude Code
+  hook schema, so both plans "caught" bugs that were unknown when the PRD was
+  written.
+- **A plan is not an implementation.** Nobody executed either plan.
+
+Conclusion: nothing moves to Sonnet on this evidence. It is enough to justify
+a proper comparison (three runs per side on two PRDs, no visible cap), and it
+was the basis for the owner's decision to make Sonnet at high the `economy`
+profile for these two agents: an opt-in cheaper tier, not a proven equal.
+
+### What changed, what did not
+
+- **Default tier (owner decision, not proven):** `product-manager` and
+  `architect` go from `effort: high` to `effort: medium`, still on Opus.
+  `write-adr` goes from `effort: xhigh` to `effort: high`. Basis: the
+  saturated sweep above showed no loss at medium, and Anthropic's guidance is
+  to start Opus 5.6 at medium.
+- **`premium`:** no Fable. `product-manager` and `architect` are listed at
+  Opus high (the pre-change default), and `security-reviewer` moves from
+  Sonnet at xhigh to Opus at high. The security move is an owner decision:
+  Opus high matched Sonnet high on the existing security cases at twice the
+  cost, and those cases are saturated too.
+- **`economy` (owner decision, opt-in, not proven equal):**
+  `product-manager` and `architect` on Sonnet at high. Support: Sonnet
+  matched Opus on the case sweep, which is too easy to rank them, and on one
+  real-project run per side, where it cost 25% less end to end.
+- **Unchanged:** the default models. `product-manager`, `architect` and the five Opus
+  commands stay on Opus.

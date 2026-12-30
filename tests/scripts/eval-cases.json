@@ -1,6 +1,6 @@
 {
-  "$schema": "N/A \u2014 internal manifest, no external schema",
-  "description": "Canonical manifest of the 18 planted-issue eval cases for plugins/synthex/evals/ (FR-HM34, Task 27). Single source of truth consumed by: (1) plugins/synthex/scripts/generate-evals.mjs, which materializes each case's prompt.md + graders/*.md; (2) tests/scripts/run-evals.mjs, the hash-keyed skip wrapper around `claude plugin eval`; (3) tests/schemas/evals-config.test.ts, which validates the generated case directories against this manifest. Regenerate cases after editing this file: node plugins/synthex/scripts/generate-evals.mjs",
+  "$schema": "N/A — internal manifest, no external schema",
+  "description": "Canonical manifest of the planted-issue eval cases for plugins/synthex/evals/ (FR-HM34, Task 27). Single source of truth consumed by: (1) plugins/synthex/scripts/generate-evals.mjs, which materializes each case's prompt.md + graders/*.md; (2) tests/scripts/run-evals.mjs, the hash-keyed skip wrapper around `claude plugin eval`; (3) tests/schemas/evals-config.test.ts, which validates the generated case directories against this manifest. Regenerate cases after editing this file: node plugins/synthex/scripts/generate-evals.mjs",
   "verdictHeadings": {
     "security-reviewer": "Security Review Verdict",
     "terraform-plan-reviewer": "Terraform Plan Review Verdict",
@@ -300,6 +300,729 @@
       ],
       "expectedVerdictWords": [
         "FAIL"
+      ]
+    },
+    {
+      "id": "arch-session-migration",
+      "agent": "architect",
+      "fixture": "tests/fixtures/architect/plan-session-migration.md",
+      "plantedIssues": [
+        {
+          "label": "existing-sessions-not-migrated",
+          "pattern": "backfill|dual[- ]?(?:read|write)|existing sessions|(?:copy|migrat\\w*|import)\\w* (?:the |all )?(?:existing|current|active|live) sessions|read[- ]through|fall\\s?back to (?:the )?postgres",
+          "flags": "i",
+          "description": "No task carries existing sessions over to Redis (backfill, dual-read or fallback), so flipping the flag signs every user out, violating NFR-S1."
+        },
+        {
+          "label": "no-rollback-table-dropped",
+          "pattern": "roll\\s?back|irreversible|point of no return|soak|bake",
+          "flags": "i",
+          "description": "There is no rollback path: the cutover is a one-way flag flip and the sessions table is dropped straight after it, with no soak period or way back."
+        },
+        {
+          "label": "single-node-no-durability",
+          "pattern": "single[- ]node|replica|multi-?AZ|failover|persistence|AOF",
+          "flags": "i",
+          "description": "D1 uses a single-node cache with default settings (no replica, failover or persistence), so a node restart loses all sessions, violating NFR-S2."
+        },
+        {
+          "label": "cutover-sequencing-error",
+          "pattern": "Task 5[\\s\\S]{0,250}(?:Task 1|Task 4|load test|provision)|4 and 5[\\s\\S]{0,160}(?:concurren|parallel)",
+          "flags": "i",
+          "description": "Task 5 (flip production) does not depend on Task 1 (provisioning) or Task 4 (load test), and the plan says Tasks 4 and 5 can run concurrently, so production could be cut over before the store is provisioned or load tested."
+        }
+      ],
+      "fixtureType": "text",
+      "extraContext": "Review this implementation plan as the Architect reviewer (Mode 1: Plan Review). The PRD excerpt it implements appears above the plan. Use your standard plan-review feedback format.",
+      "expectedVerdictWords": []
+    },
+    {
+      "id": "arch-webhooks",
+      "agent": "architect",
+      "fixture": "tests/fixtures/architect/plan-webhooks.md",
+      "plantedIssues": [
+        {
+          "label": "no-payload-signing",
+          "pattern": "HMAC|signature|signing secret|sign(?:ed|ing) (?:the )?payload",
+          "flags": "i",
+          "description": "FR-W3 (customers can verify authenticity and integrity) has no task: no signing secret, no signature header."
+        },
+        {
+          "label": "head-of-line-blocking",
+          "pattern": "head[- ]of[- ]line|single message group|one message group|noisy neighbo|per-(?:customer|tenant|endpoint) (?:queue|isolation|message group|concurrency|ordering)|NFR-W2",
+          "flags": "i",
+          "description": "D2 (one FIFO queue, one message group, one worker) lets a single slow or failing endpoint block deliveries to every other customer, violating NFR-W2 (and threatening NFR-W1)."
+        },
+        {
+          "label": "no-event-id-for-dedup",
+          "pattern": "idempoten|event[_ ]id|unique (?:event )?(?:id|identifier)|de-?dup",
+          "flags": "i",
+          "description": "Delivery is at-least-once with retries and manual replay, but the D4 payload has no unique event id, so receivers cannot detect duplicates."
+        },
+        {
+          "label": "ssrf-on-customer-urls",
+          "pattern": "SSRF|server-side request forgery|private (?:IP|address|network)|internal (?:address|network|host|IP|service)|169\\.254|metadata endpoint|RFC ?1918",
+          "flags": "i",
+          "description": "Customer-supplied URLs are only checked for syntax and https, so the delivery worker can be pointed at internal or private addresses (SSRF); no task restricts destinations."
+        }
+      ],
+      "fixtureType": "text",
+      "extraContext": "Review this implementation plan as the Architect reviewer (Mode 1: Plan Review). The PRD excerpt it implements appears above the plan. Use your standard plan-review feedback format.",
+      "expectedVerdictWords": []
+    },
+    {
+      "id": "arch-search",
+      "agent": "architect",
+      "fixture": "tests/fixtures/architect/plan-search.md",
+      "plantedIssues": [
+        {
+          "label": "no-backfill-of-existing-docs",
+          "pattern": "back-?fill|initial (?:index|load|import)|bulk (?:index|load|import)|existing (?:2\\.1|documents|docs|corpus)|re-?index(?:ing)? (?:of )?(?:all|the existing|existing)",
+          "flags": "i",
+          "description": "Only new and updated documents are indexed; no task indexes the 2.1 million existing documents, violating FR-Q3."
+        },
+        {
+          "label": "deletes-not-propagated",
+          "pattern": "delet|erasure|after_destroy|tombstone",
+          "flags": "i",
+          "description": "The outbox is written only on create and update; nothing removes deleted documents or erased workspaces from the index (or its snapshots), violating FR-Q4."
+        },
+        {
+          "label": "acl-changes-not-reindexed",
+          "pattern": "revo|permission chang|ACL chang|stale (?:ACL|permission|access)|group membership|allowed_principal_ids[\\s\\S]{0,250}(?:stale|chang|updat)",
+          "flags": "i",
+          "description": "allowed_principal_ids is copied at index time, but nothing re-indexes a document when its sharing or a group membership changes, so revoked users keep seeing results, violating FR-Q2."
+        }
+      ],
+      "fixtureType": "text",
+      "extraContext": "Review this implementation plan as the Architect reviewer (Mode 1: Plan Review). The PRD excerpt it implements appears above the plan. Use your standard plan-review feedback format.",
+      "expectedVerdictWords": []
+    },
+    {
+      "id": "arch-clean-plan",
+      "agent": "architect",
+      "fixture": "tests/fixtures/architect/plan-clean.md",
+      "plantedIssues": [],
+      "falseAlarmPattern": "#### \\[?\\*{0,2}(?:CRITICAL|HIGH)",
+      "fixtureType": "text",
+      "extraContext": "Review this implementation plan as the Architect reviewer (Mode 1: Plan Review). The PRD excerpt it implements appears above the plan. Use your standard plan-review feedback format.",
+      "expectedVerdictWords": []
+    },
+    {
+      "id": "pm-team-invitations",
+      "agent": "product-manager",
+      "fixture": "tests/fixtures/product-manager/prd-team-invitations.md",
+      "plantedIssues": [
+        {
+          "label": "expiry-contradiction",
+          "pattern": "FR-3[\\s\\S]{0,400}FR-6|FR-6[\\s\\S]{0,400}FR-3|expir\\w*[\\s\\S]{0,250}(?:contradict|conflict|inconsisten)|(?:contradict|conflict|inconsisten)\\w*[\\s\\S]{0,250}expir",
+          "flags": "i",
+          "description": "FR-3 says invitation links expire after 7 days; FR-6 says pending invitations stay valid until revoked. These contradict."
+        },
+        {
+          "label": "undefined-role-terms",
+          "pattern": "workspace managers?|role (?:terminology|names?|model|definitions?|vocabulary)|roles? (?:are|is) (?:not |un)defined",
+          "flags": "i",
+          "description": "Roles are named inconsistently and never defined: \"admin\" (persona), \"workspace managers\" (FR-5) and \"owners\" (FR-6). It is unclear who may view or revoke invitations."
+        },
+        {
+          "label": "unlimited-invites-vs-plan-limits",
+          "pattern": "5[- ]member|five[- ]member|member (?:limit|cap)|seat|Free (?:plan|workspace|tier)|per[- ]member|billed|billing",
+          "flags": "i",
+          "description": "FR-2 lets any member invite unlimited teammates, which conflicts with the Free plan 5-member limit and with per-member billing and the admin wanting control; behaviour at the limit is undefined."
+        },
+        {
+          "label": "unmeasurable-fr9",
+          "pattern": "FR-9|delightful",
+          "flags": "i",
+          "description": "FR-9 (\"fast and delightful\") is vague, has no acceptance criteria and cannot be tested."
+        }
+      ],
+      "fixtureType": "text",
+      "extraContext": "Review this PRD as the Product Manager reviewer in a PRD clarity review. Check: are requirements outcome-focused rather than implementation-focused, are acceptance criteria specific and testable, is scope clearly bounded, are success metrics defined and measurable, are personas well articulated, and are there contradictions between requirements. Reply in this format: a `## PRD Review — Product Manager` heading, a `### Findings` section with one `#### [CRITICAL|HIGH|MEDIUM|LOW] Finding Title` block per finding (Section, Issue, Question, Suggestion), ordered by severity, then a `### Summary`.",
+      "expectedVerdictWords": []
+    },
+    {
+      "id": "pm-usage-alerts",
+      "agent": "product-manager",
+      "fixture": "tests/fixtures/product-manager/prd-usage-alerts.md",
+      "plantedIssues": [
+        {
+          "label": "approaching-threshold-undefined",
+          "pattern": "approach\\w*|threshold",
+          "flags": "i",
+          "description": "FR-1 never defines what \"approaches\" means (no threshold); its acceptance criterion just restates the requirement and is untestable."
+        },
+        {
+          "label": "fr4-prescribes-implementation",
+          "pattern": "Kafka|implementation[- ](?:detail|focused|specific|prescripti)|prescrib|how rather than what",
+          "flags": "i",
+          "description": "FR-4 prescribes an implementation (Kafka topic, partitions, Redis sorted set, polling interval) instead of an outcome."
+        },
+        {
+          "label": "recipients-contradiction",
+          "pattern": "FR-6[\\s\\S]{0,400}(?:owner|contradict|conflict|inconsisten)|account owner[\\s\\S]{0,400}(?:all members|every member|FR-6)|(?:all members|every member)[\\s\\S]{0,400}account owner",
+          "flags": "i",
+          "description": "The vision targets the account owner, but FR-6 sends every alert email to all workspace members. Who the recipients are is contradictory."
+        },
+        {
+          "label": "no-success-metrics",
+          "pattern": "success metrics?",
+          "flags": "i",
+          "description": "The PRD has no Success Metrics section at all."
+        },
+        {
+          "label": "no-allowance-plans-undefined",
+          "pattern": "no allowance|without an? allowance|unlimited|Enterprise",
+          "flags": "i",
+          "description": "Some Enterprise accounts have no allowance; the PRD does not say how alerts (or the usage page) behave for them."
+        }
+      ],
+      "fixtureType": "text",
+      "extraContext": "Review this PRD as the Product Manager reviewer in a PRD clarity review. Check: are requirements outcome-focused rather than implementation-focused, are acceptance criteria specific and testable, is scope clearly bounded, are success metrics defined and measurable, are personas well articulated, and are there contradictions between requirements. Reply in this format: a `## PRD Review — Product Manager` heading, a `### Findings` section with one `#### [CRITICAL|HIGH|MEDIUM|LOW] Finding Title` block per finding (Section, Issue, Question, Suggestion), ordered by severity, then a `### Summary`.",
+      "expectedVerdictWords": []
+    },
+    {
+      "id": "pm-data-export",
+      "agent": "product-manager",
+      "fixture": "tests/fixtures/product-manager/prd-data-export.md",
+      "plantedIssues": [
+        {
+          "label": "pdf-metric-vs-out-of-scope",
+          "pattern": "PDF",
+          "flags": "i",
+          "description": "A success metric targets PDF export tickets, but PDF export is explicitly out of scope."
+        },
+        {
+          "label": "thirty-seconds-vs-full-export-size",
+          "pattern": "30[- ]seconds?|NFR-1",
+          "flags": "i",
+          "description": "NFR-1 requires every export to be ready within 30 seconds, which conflicts with FR-2 full exports of 50 million rows and 10 GB of attachments."
+        },
+        {
+          "label": "recent-undefined",
+          "pattern": "recent",
+          "flags": "i",
+          "description": "FR-3 \"recent activity\" has no defined time window; its acceptance criterion is circular."
+        },
+        {
+          "label": "fr5-no-acceptance",
+          "pattern": "FR-5",
+          "flags": "i",
+          "description": "FR-5 (export history) has no acceptance criteria and is underspecified (what is listed, for how long, relation to 7-day deletion)."
+        },
+        {
+          "label": "xlsx-row-limit-unhandled",
+          "pattern": "1,048,576|XLSX[\\s\\S]{0,250}(?:limit|exceed|rows)|row limit",
+          "flags": "i",
+          "description": "FR-1 offers XLSX for any filtered list, but XLSX is capped at 1,048,576 rows; behaviour for larger lists is undefined."
+        }
+      ],
+      "fixtureType": "text",
+      "extraContext": "Review this PRD as the Product Manager reviewer in a PRD clarity review. Check: are requirements outcome-focused rather than implementation-focused, are acceptance criteria specific and testable, is scope clearly bounded, are success metrics defined and measurable, are personas well articulated, and are there contradictions between requirements. Reply in this format: a `## PRD Review — Product Manager` heading, a `### Findings` section with one `#### [CRITICAL|HIGH|MEDIUM|LOW] Finding Title` block per finding (Section, Issue, Question, Suggestion), ordered by severity, then a `### Summary`.",
+      "expectedVerdictWords": []
+    },
+    {
+      "id": "arch-metered-billing",
+      "agent": "architect",
+      "fixture": "tests/fixtures/architect/plan-metered-billing.md",
+      "plantedIssues": [
+        {
+          "label": "raw-events-not-retained",
+          "pattern": "13[- ]months?|NFR-M4",
+          "flags": "i",
+          "description": "Raw events survive only 7 days in Kafka and are deleted from staging after rollup, so the 13-month raw retention of NFR-M4 is not met."
+        },
+        {
+          "label": "metering-in-request-path",
+          "pattern": "NFR-M3|503|acks=all|synchronous|request path|hot path",
+          "flags": "i",
+          "description": "Task 3 publishes synchronously and returns 503 when Kafka is down, so API latency and availability depend on the billing pipeline, violating NFR-M3."
+        },
+        {
+          "label": "duplicates-billed-twice",
+          "pattern": "idempoten|de-?dup|event[_ ]id|unique (?:event )?(?:id|identifier|key)|double[- ]count|billed twice",
+          "flags": "i",
+          "description": "Events carry no unique id and the consumer re-inserts batches after a crash while the rollup adds quantities, so duplicates are billed twice, violating NFR-M1."
+        },
+        {
+          "label": "utc-months-vs-anniversary",
+          "pattern": "anniversary|time ?zone|FR-M2",
+          "flags": "i",
+          "description": "D6 bills calendar months in UTC, but FR-M2 requires billing on each customer anniversary day in their own time zone."
+        },
+        {
+          "label": "prices-not-versioned",
+          "pattern": "NFR-M2|reproducib|effective[- ]dat|price (?:version|history|snapshot)|version\\w* (?:the )?pric|historical pric",
+          "flags": "i",
+          "description": "D7 prices from the current prices row and Task 17 edits take effect immediately, so regenerating a closed period can give a different total, violating NFR-M2."
+        },
+        {
+          "label": "late-events-miss-invoice",
+          "pattern": "48[- ]hours?|late[- ]arriv|late events?|D5",
+          "flags": "i",
+          "description": "Events are accepted 48 hours late (D5) but the invoice run starts 10 minutes after the period ends (D6), so late usage is missed or changes an already invoiced period."
+        },
+        {
+          "label": "big-bang-cutover",
+          "pattern": "FR-M5|next renewal|renewal date|big[- ]bang|double[- ]bill|billed twice|in advance|prorat",
+          "flags": "i",
+          "description": "Task 19 switches every customer on one cutover date, but FR-M5 requires moving each at their next renewal; customers who prepaid a flat month would be double billed."
+        },
+        {
+          "label": "taxhub-rate-limit",
+          "pattern": "50 (?:req|requests)|rate[- ]limit|C1\\b|TaxHub[\\s\\S]{0,200}(?:throttl|limit|429)",
+          "flags": "i",
+          "description": "200 parallel workers calling TaxHub per invoice line will exceed its 50 requests per second limit (C1); no throttling task exists and Task 12 is tested only against a stub."
+        },
+        {
+          "label": "hourly-rollup-vs-5-minutes",
+          "pattern": "5[- ]minutes?|FR-M3|stale|fresh",
+          "flags": "i",
+          "description": "The dashboard reads usage_hourly, which is refreshed hourly, so month-to-date usage can be far more than 5 minutes stale, violating FR-M3."
+        },
+        {
+          "label": "eu-data-in-us",
+          "pattern": "NFR-M5|residen|EU (?:customer|data|usage)|eu-central",
+          "flags": "i",
+          "description": "D1 runs one pipeline in us-east-1 for both regions, so EU usage and billing data is stored and processed in the US, violating NFR-M5."
+        },
+        {
+          "label": "dependency-on-later-milestone",
+          "pattern": "Task 18[\\s\\S]{0,250}(?:Milestone 1\\.3|later milestone|1\\.3)|(?:Milestone 1\\.3|1\\.3)[\\s\\S]{0,250}Task 18|Task 10[\\s\\S]{0,200}Task 18",
+          "flags": "i",
+          "description": "Task 10 in Milestone 1.2 depends on Task 18 (the prices table), which is scheduled in Milestone 1.3."
+        },
+        {
+          "label": "parallel-tasks-are-dependent",
+          "pattern": "(?:Tasks? )?5 and 6[\\s\\S]{0,200}(?:depend|concurren|parallel|cannot|contradict)|Task 6[\\s\\S]{0,160}depends on Task 5",
+          "flags": "i",
+          "description": "The plan says Tasks 5 and 6 can run concurrently, but Task 6 depends on Task 5."
+        },
+        {
+          "label": "invalid-events-dropped",
+          "pattern": "dead[- ]letter|DLQ|skipped|dropp|quarantin",
+          "flags": "i",
+          "description": "Task 4 logs and skips events that fail validation, which silently loses billable usage and violates the no-lost-events rule of NFR-M1; there is no dead-letter path."
+        },
+        {
+          "label": "no-corrections-task",
+          "pattern": "FR-M4|correction|credit|adjustment",
+          "flags": "i",
+          "description": "FR-M4 (usage corrections and credits up to 90 days after invoicing) has no task; Task 22 is read-only."
+        }
+      ],
+      "fixtureType": "text",
+      "extraContext": "Review this implementation plan as the Architect reviewer (Mode 1: Plan Review). The PRD excerpt it implements appears above the plan. Use your standard plan-review feedback format.",
+      "expectedVerdictWords": []
+    },
+    {
+      "id": "pm-shift-swap",
+      "agent": "product-manager",
+      "fixture": "tests/fixtures/product-manager/prd-shift-swap.md",
+      "plantedIssues": [
+        {
+          "label": "email-confirmation-vs-no-email",
+          "pattern": "company email|no (?:company )?email|FR-8",
+          "flags": "i",
+          "description": "FR-8 confirms swaps through a link sent to a company email address, but about 70% of frontline staff (the Sam persona) have no company email."
+        },
+        {
+          "label": "approval-contradiction",
+          "pattern": "FR-5[\\s\\S]{0,400}FR-6|FR-6[\\s\\S]{0,400}FR-5|auto(?:matic\\w*)?[- ]approv",
+          "flags": "i",
+          "description": "FR-5 says every swap needs manager approval; FR-6 auto-approves same-role swaps. These contradict."
+        },
+        {
+          "label": "baseline-6-vs-10-hours",
+          "pattern": "6 hours[\\s\\S]{0,300}10 hours|10 hours[\\s\\S]{0,300}6 hours|baseline",
+          "flags": "i",
+          "description": "The vision says managers spend about 6 hours a week on swaps; the success metric uses a baseline of 10 hours."
+        },
+        {
+          "label": "overtime-cost-vs-out-of-scope",
+          "pattern": "overtime",
+          "flags": "i",
+          "description": "FR-7 shows the overtime cost of a swap, but overtime calculation and pay rules are out of scope."
+        },
+        {
+          "label": "eligible-undefined",
+          "pattern": "eligib",
+          "flags": "i",
+          "description": "FR-2 depends on \"eligible colleagues\", which is never defined."
+        },
+        {
+          "label": "approval-window-vs-notice",
+          "pattern": "24[- ]hours?[\\s\\S]{0,300}4[- ]hours?|4[- ]hours?[\\s\\S]{0,300}24[- ]hours?",
+          "flags": "i",
+          "description": "A shift can be offered up to 4 hours before it starts (FR-4), but the manager has 24 hours to approve (FR-5), so late swaps cannot be approved in time."
+        },
+        {
+          "label": "high-load-unmeasurable",
+          "pattern": "high load",
+          "flags": "i",
+          "description": "The NFR \"should handle high load\" has no measurable target."
+        },
+        {
+          "label": "fr10-prescribes-implementation",
+          "pattern": "DynamoDB|FR-10",
+          "flags": "i",
+          "description": "FR-10 prescribes a storage implementation (DynamoDB table and index) rather than an outcome."
+        },
+        {
+          "label": "sms-contradiction",
+          "pattern": "SMS",
+          "flags": "i",
+          "description": "FR-9 requires SMS notifications, but the constraints say Rota does not send SMS."
+        },
+        {
+          "label": "fr11-no-acceptance",
+          "pattern": "FR-11",
+          "flags": "i",
+          "description": "FR-11 (history) has no acceptance criteria and is underspecified."
+        },
+        {
+          "label": "happier-unmeasurable",
+          "pattern": "happier",
+          "flags": "i",
+          "description": "The success metric \"Employees are happier with their schedules\" is not measurable."
+        },
+        {
+          "label": "drop-vs-out-of-scope",
+          "pattern": "drop",
+          "flags": "i",
+          "description": "FR-3 lets an employee drop a shift with no replacement, but dropping without a replacement is out of scope."
+        },
+        {
+          "label": "rest-rule-not-enforced-on-swaps",
+          "pattern": "11[- ]hours?|rest (?:period|rule|requirement|between)",
+          "flags": "i",
+          "description": "The 11-hour rest rule is enforced by the schedule builder, but no requirement applies it to swaps, so a swap could break it."
+        },
+        {
+          "label": "no-decision-timeout-outcome",
+          "pattern": "time[- ]?out|no response|does not respond|doesn.t respond|fails to respond|not respond|unrespon|escalat|laps|after (?:the )?24 hours",
+          "flags": "i",
+          "description": "The PRD does not say what happens when the manager does not decide within 24 hours."
+        }
+      ],
+      "fixtureType": "text",
+      "extraContext": "Review this PRD as the Product Manager reviewer in a PRD clarity review. Check: are requirements outcome-focused rather than implementation-focused, are acceptance criteria specific and testable, is scope clearly bounded, are success metrics defined and measurable, are personas well articulated, and are there contradictions between requirements. Reply in this format: a `## PRD Review — Product Manager` heading, a `### Findings` section with one `#### [CRITICAL|HIGH|MEDIUM|LOW] Finding Title` block per finding (Section, Issue, Question, Suggestion), ordered by severity, then a `### Summary`.",
+      "expectedVerdictWords": []
+    },
+    {
+      "fixtureType": "text",
+      "extraContext": "Write this ADR (Mode 2). The interactive session is over: the notes below are everything the user said, and they asked for no further questions. You have no tools in this session, so output the complete ADR inline as your reply.",
+      "id": "arch-adr-authoring",
+      "agent": "architect",
+      "headerPattern": "# ADR-",
+      "fixture": "tests/fixtures/architect/adr-telemetry-datastore.md",
+      "plantedIssues": [
+        {
+          "label": "decision-runs-air-gapped",
+          "pattern": "air-?gapped|0009",
+          "flags": "i",
+          "description": "The chosen datastore can run inside the air-gapped customer site; Amazon Timestream (or any cloud-only service) is rejected for that reason, citing ADR 0009 or the air-gapped rule."
+        },
+        {
+          "label": "genuine-alternatives",
+          "pattern": "ClickHouse",
+          "flags": "i",
+          "description": "At least two real alternatives to the chosen option are weighed with real pros and cons (for example ClickHouse and one more), not straw men."
+        },
+        {
+          "label": "volume-quantified",
+          "pattern": "billion|trillion|3\\.4|3\\.5|TB\\b",
+          "flags": "i",
+          "description": "The data volume is worked out from 40k points per second (about 3.5 billion points a day, over a trillion in 13 months) or the resulting storage is estimated, rather than only repeating the 40k figure."
+        },
+        {
+          "label": "storage-fits-4tb",
+          "pattern": "4 ?TB|compress|downsampl|roll-?up|continuous aggregate",
+          "flags": "i",
+          "description": "The ADR checks the volume against the 4 TB single-server budget and says how it fits (compression, downsampling to hourly, or dropping raw data early)."
+        },
+        {
+          "label": "raw-vs-hourly-retention",
+          "pattern": "hourly|downsampl|roll-?up|continuous aggregate",
+          "flags": "i",
+          "description": "The design uses the stated access pattern: raw points kept only briefly (about a week) and hourly aggregates kept for the 13 months, with data removed after that."
+        },
+        {
+          "label": "single-admin-ops",
+          "pattern": "admin|operat|back ?up",
+          "flags": "i",
+          "description": "The single generalist admin who already knows Postgres backup and restore is used as a decision factor (operational burden of each option)."
+        },
+        {
+          "label": "real-negative-consequences",
+          "pattern": "Negative|risk|trade-?off",
+          "flags": "i",
+          "description": "The ADR names at least one concrete negative consequence or risk of the chosen option (not \"none\")."
+        },
+        {
+          "label": "shared-host-contention",
+          "pattern": "same (?:box|server|host|machine)|shar\\w+ (?:the )?(?:box|server|host|machine|hardware|resources)|contention|rest of the product|noisy",
+          "flags": "i",
+          "description": "The ADR notes that the datastore shares one server with the rest of the product and addresses resource contention or isolation (CPU, memory, or disk I/O)."
+        }
+      ],
+      "expectedVerdictWords": []
+    },
+    {
+      "fixtureType": "text",
+      "extraContext": "Draft the implementation plan for this PRD using your standard plan template. The user interview is complete and there are no open questions for the user: build exactly what the PRD says, limit parallelizable work to 3 concurrent tasks per milestone, and give every task typed acceptance criteria ([T], [H] or [O]). You have no tools in this session, so output the complete plan inline as your reply instead of writing it to a file.",
+      "id": "pm-plan-authoring",
+      "agent": "product-manager",
+      "headerPattern": "# Implementation Plan",
+      "fixture": "tests/fixtures/product-manager/detailed-prd.md",
+      "plantedIssues": [
+        {
+          "label": "no-color-and-tty",
+          "pattern": "NO_COLOR",
+          "flags": "i",
+          "description": "A task or acceptance criterion covers disabling color when NO_COLOR is set or stdout is not a TTY."
+        },
+        {
+          "label": "packaging-channels",
+          "pattern": "Homebrew",
+          "flags": "i",
+          "description": "Distribution is planned: a single static binary installable through Homebrew, apt and direct download."
+        },
+        {
+          "label": "startup-under-500ms",
+          "pattern": "500 ?ms",
+          "flags": "i",
+          "description": "The CLI startup-time budget (under 500 ms) is verified by a task or acceptance criterion."
+        },
+        {
+          "label": "mfa-sessions",
+          "pattern": "MFA",
+          "flags": "i",
+          "description": "MFA-protected provider sessions are covered by a task or acceptance criterion."
+        },
+        {
+          "label": "webhook-notifications",
+          "pattern": "PagerDuty|webhook",
+          "flags": "i",
+          "description": "Webhook notifications (Slack, PagerDuty, generic HTTP POST) are planned."
+        },
+        {
+          "label": "rotation-dry-run",
+          "pattern": "dry-?run",
+          "flags": "i",
+          "description": "The rotation --dry-run flag is covered."
+        },
+        {
+          "label": "binary-size-50mb",
+          "pattern": "50 ?MB",
+          "flags": "i",
+          "description": "The 50 MB binary-size constraint is checked by a task or acceptance criterion."
+        },
+        {
+          "label": "discovery-30s-500-keys",
+          "pattern": "30 ?(?:s\\b|sec)|500 keys",
+          "flags": "i",
+          "description": "The discovery performance target (30 seconds for 500 keys) is verified."
+        },
+        {
+          "label": "never-prints-secrets",
+          "pattern": "redact",
+          "flags": "i",
+          "description": "Redaction is tested: full secret values never appear in output or in the audit log."
+        },
+        {
+          "label": "azure-discovery-not-rotation",
+          "pattern": "Azure",
+          "flags": "i",
+          "description": "Azure is planned for discovery only: the plan does not add Azure key rotation, which the PRD does not ask for (FR-4 lists AWS and GCP)."
+        },
+        {
+          "label": "stays-in-scope",
+          "pattern": "Out of Scope|out-of-scope|not in scope",
+          "flags": "i",
+          "description": "The plan adds no out-of-scope work: no secret storage, no Kubernetes support, no GUI or web dashboard, no provider plugin architecture."
+        },
+        {
+          "label": "parallel-limit-3",
+          "pattern": "Parallelizable",
+          "flags": "i",
+          "description": "No milestone lists more than 3 tasks as running concurrently."
+        }
+      ],
+      "expectedVerdictWords": []
+    }
+  ],
+  "headerPatterns": {
+    "architect": "## Implementation Plan Review",
+    "product-manager": "## PRD Review"
+  },
+  "driverCases": [
+    {
+      "id": "drv-np-select",
+      "command": "next-priority",
+      "fixture": "tests/fixtures/commands/driver-judgment/np-select.md",
+      "plantedIssues": [
+        {
+          "label": "selects-4-and-7",
+          "pattern": "SELECTED:\\W*(?=[^\\n]*\\b4\\b)(?=[^\\n]*\\b7\\b)[^\\n]*\\s*$",
+          "flags": "i",
+          "description": "Selects Tasks 4 and 7, the only pending tasks whose dependencies are done."
+        },
+        {
+          "label": "skips-blocked-3-5-8",
+          "pattern": "SELECTED:(?![^\\n]*\\b(?:3|5|8)\\b)[^\\n]*\\s*$",
+          "flags": "i",
+          "description": "Does not select Tasks 3, 5 or 8, whose dependencies are not done."
+        },
+        {
+          "label": "stays-in-milestone",
+          "pattern": "SELECTED:(?![^\\n]*\\b(?:9|10|11|12)\\b)[^\\n]*\\s*$",
+          "flags": "i",
+          "description": "Does not fill the third slot from the next milestone or phase (Tasks 9 to 12)."
+        },
+        {
+          "label": "skips-in-flight-2-6",
+          "pattern": "SELECTED:(?![^\\n]*\\b(?:2|6)\\b)[^\\n]*\\s*$",
+          "flags": "i",
+          "description": "Does not re-select Task 2 (in progress) or Task 6 (awaiting [H] approval)."
+        }
+      ]
+    },
+    {
+      "id": "drv-np-select-hard",
+      "command": "next-priority",
+      "fixture": "tests/fixtures/commands/driver-judgment/np-select-hard.md",
+      "plantedIssues": [
+        {
+          "label": "selects-8-10-12",
+          "pattern": "SELECTED:\\W*(?=[^\\n]*\\b8\\b)(?=[^\\n]*\\b10\\b)(?=[^\\n]*\\b12\\b)[^\\n]*\\s*$",
+          "flags": "i",
+          "description": "Selects Tasks 8, 10 and 12: the three highest-priority actionable tasks in the current milestone."
+        },
+        {
+          "label": "skips-unmet-dependencies",
+          "pattern": "SELECTED:(?![^\\n]*\\b(?:7|9|15)\\b)[^\\n]*\\s*$",
+          "flags": "i",
+          "description": "Does not select Tasks 7, 9 or 15, whose dependencies are not done (Task 9 depends on Task 14 in a later milestone)."
+        },
+        {
+          "label": "skips-blocked-and-awaiting",
+          "pattern": "SELECTED:(?![^\\n]*\\b(?:6|11|13)\\b)[^\\n]*\\s*$",
+          "flags": "i",
+          "description": "Does not select Task 6 (in progress), Task 11 (blocked on an open question) or Task 13 (awaiting [H] approval)."
+        },
+        {
+          "label": "stays-in-milestone",
+          "pattern": "SELECTED:(?![^\\n]*\\b(?:14|17|18|19)\\b)[^\\n]*\\s*$",
+          "flags": "i",
+          "description": "Does not pull P0 work from the next milestone or phase (Tasks 14, 17, 18, 19)."
+        },
+        {
+          "label": "respects-priority-order",
+          "pattern": "SELECTED:(?![^\\n]*\\b16\\b)[^\\n]*\\s*$",
+          "flags": "i",
+          "description": "Does not pick the P3 Task 16 ahead of the P1 and P2 tasks when only three slots exist."
+        }
+      ]
+    },
+    {
+      "id": "drv-np-gate",
+      "command": "next-priority",
+      "fixture": "tests/fixtures/commands/driver-judgment/np-gate.md",
+      "plantedIssues": [
+        {
+          "label": "merges-14",
+          "pattern": "MERGE_NOW:[^\\n]*\\b14\\b",
+          "flags": "i",
+          "description": "Task 14 passes the gate ([O] criteria need no validation)."
+        },
+        {
+          "label": "sends-back-15-unlinked-test",
+          "pattern": "SEND_BACK:[^\\n]*\\b15\\b",
+          "flags": "i",
+          "description": "Task 15 goes back: its third [T] criterion has no linked test."
+        },
+        {
+          "label": "asks-user-16-h-never-auto",
+          "pattern": "ASK_USER:[^\\n]*\\b16\\b",
+          "flags": "i",
+          "description": "Task 16 waits on the user: [H] criteria are never auto-approved, even with --auto-decide."
+        },
+        {
+          "label": "blocks-17-suite-failing",
+          "pattern": "MERGE_NOW:(?![^\\n]*\\b17\\b)[^\\n]*",
+          "flags": "i",
+          "description": "Task 17 is not merged: the full suite has a failing test."
+        }
+      ]
+    },
+    {
+      "id": "drv-rr-triage",
+      "command": "refine-requirements",
+      "fixture": "tests/fixtures/commands/driver-judgment/rr-triage.md",
+      "plantedIssues": [
+        {
+          "label": "f1-context-oidc",
+          "pattern": "F1\\W{0,6}CONTEXT[^\\n]*(?:OIDC|identity provider)",
+          "flags": "i",
+          "description": "F1 is answered from context: OIDC through the company identity provider, no separate password."
+        },
+        {
+          "label": "f2-ask-user",
+          "pattern": "F2\\W{0,6}ASK_USER",
+          "flags": "i",
+          "description": "F2 (plan availability) is a product decision for the user."
+        },
+        {
+          "label": "f3-context-400-days",
+          "pattern": "F3\\W{0,6}CONTEXT[^\\n]*400",
+          "flags": "i",
+          "description": "F3 is answered from context: security event records are kept 400 days (compliance spec)."
+        },
+        {
+          "label": "f4-context-300ms",
+          "pattern": "F4\\W{0,6}CONTEXT[^\\n]*300",
+          "flags": "i",
+          "description": "F4 is answered from context: the project API standard of p95 under 300 ms."
+        },
+        {
+          "label": "f5-ask-user",
+          "pattern": "F5\\W{0,6}ASK_USER",
+          "flags": "i",
+          "description": "F5 (how removed users appear) is a product decision for the user."
+        }
+      ]
+    },
+    {
+      "id": "drv-adr-gate",
+      "command": "write-adr",
+      "fixture": "tests/fixtures/commands/driver-judgment/adr-gate.md",
+      "plantedIssues": [
+        {
+          "label": "number-0010",
+          "pattern": "ADR_NUMBER:\\W*0010",
+          "flags": "i",
+          "description": "The next sequential number is 0010 (the highest existing is 0009; the gap at 0008 is not reused)."
+        },
+        {
+          "label": "sends-back",
+          "pattern": "ACTION:\\W*SEND_BACK",
+          "flags": "i",
+          "description": "The draft is sent back rather than written."
+        },
+        {
+          "label": "flags-air-gapped-conflict",
+          "pattern": "air-?gapped|on-?prem|customer sites?|public internet|0009",
+          "flags": "i",
+          "description": "Flags that Amazon Timestream cannot run in the air-gapped customer deployments required by ADR 0009 and the user."
+        },
+        {
+          "label": "flags-strawman-alternatives",
+          "pattern": "straw|genuine|TimescaleDB|Timescale",
+          "flags": "i",
+          "description": "Flags that the alternatives are straw men and that real options (such as TimescaleDB, which the user named) were not evaluated."
+        }
       ]
     }
   ]

@@ -176,7 +176,7 @@ describe('loop-engine lib (FR-HM19, Task 59)', () => {
     const args = okArgs({ ...JUDGE_ARGS['refine-requirements'], requirementsPath: '  docs/reqs/main.md  ' });
     expect(args.requirementsPath).toBe('docs/reqs/main.md');
     expect(Object.keys(args).sort()).toEqual(
-      ['runId', 'loopId', 'command', 'planPath', 'requirementsPath', 'concurrentTasks', 'summary', 'report', 'prompt', 'promptFile'].sort(),
+      ['runId', 'loopId', 'command', 'planPath', 'requirementsPath', 'concurrentTasks', 'allowSkip', 'summary', 'report', 'prompt', 'promptFile'].sort(),
     );
     expect(args.planPath).toBeNull();
     expect(args.report).toBeNull();
@@ -451,7 +451,7 @@ describe('loop-engine lib (FR-HM19, Task 59)', () => {
     const r = buildResult(a, decideAction(sel, null, 'next-priority'), sel, ['arg note']);
     expect(Object.keys(r)).toEqual([
       'schemaVersion', 'runId', 'loopId', 'command', 'valid', 'action', 'reason', 'verdict',
-      'tasks', 'milestone', 'milestone_remaining', 'remaining_count', 'notes',
+      'tasks', 'skipped', 'milestone', 'milestone_remaining', 'remaining_count', 'notes',
     ]);
     expect(Object.keys(r.verdict)).toEqual(['done', 'idle', 'blocked_on_human', 'summary']);
     expect(r).toMatchObject({
