@@ -1,6 +1,6 @@
 # Sandbox-Yolo Spawn Confirmation (ADR-003 / D27 / FR-MMT21)
 
-Cold-path detail for Step 1c of both `/synthex:review-code` and `/synthex:performance-audit` (FR-HM5, D17, Task 14). Read unconditionally after pool routing (and, for `review-code`, the multi-model decision) are resolved; the gate that includes this file lives in each command's own `.md`. This is not a standalone command — it has no frontmatter and is never registered in `plugin.json`.
+Cold-path detail for Step 1c of both `/synthex:review-code` and `/synthex:performance-audit` (FR-HM5, D17, Task 14). Read only when an outside CLI takes part, after pool routing (and, for `review-code`, the multi-model decision) are resolved; the gate that includes this file lives in each command's own `.md`. This is not a standalone command — it has no frontmatter and is never registered in `plugin.json`.
 
 Task 13 moved `review-code`'s Step 1c here first; Task 14 (FR-HM5) found the two commands' Step 1c bodies verbatim-identical except for command-specific words ("review" vs "audit", the sibling command named in the closing D25/NFR-MMT7 sentence, and a couple of `review-code`-specific cross-references to its multi-model decision framework), so rather than fork a second doc, both variants are kept here verbatim and each command's gate points at this one file. **Follow the section below that matches the command that sent you here** — do not mix language from the other section.
 

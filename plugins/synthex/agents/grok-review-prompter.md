@@ -2,6 +2,8 @@
 model: haiku
 description: "Adapter that invokes the xAI Grok CLI as an external code-review proposer in multi-model review."
 tools: Bash, Read, Write
+maxTurns: 20
+omitClaudeMd: true
 ---
 
 # Grok Review Prompter

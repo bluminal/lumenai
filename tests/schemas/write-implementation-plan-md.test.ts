@@ -118,6 +118,38 @@ describe('write-implementation-plan.md — Task 42: multi-model orchestrator inv
 
 });
 
+// ── The plan stays on the command's own model ───────────────────────────────
+
+describe('every Product Manager call is a new, foreground sub-agent', () => {
+  const section = (from: string, to: string) => {
+    const start = content.indexOf(from);
+    expect(start, from).toBeGreaterThan(-1);
+    return content.slice(start, content.indexOf(to, start));
+  };
+
+  it('Step 4 states the rule and why', () => {
+    const step = section('### 4. User Interview', '### 5. Draft');
+    expect(step).toMatch(/\*\*PM launch rule\*\*/);
+    expect(step).toMatch(/NEW sub-agent in the foreground \(`run_in_background: false`\), never by resuming/);
+    expect(step).toMatch(/session's own model/);
+    expect(step).toContain('all questions and answers so far');
+  });
+
+  it.each([
+    ['the lint findings', '### 5.5. Structural Lint Pass', '### 6. Peer Review Loop'],
+    ['the review loop overview', '### 6. Peer Review Loop', '**Step 6a'],
+    ['the revision', '**Step 6d', '**Step 6e'],
+    ['the compactness pass', '### 7. Compactness Review', '### 8. '],
+  ])('%s: a new PM, by the launch rule', (_name, from, to) => {
+    expect(section(from, to)).toMatch(/new (PM|Product Manager) \(launch rule, Step 4\)/);
+  });
+
+  it('nothing says to resume the PM, and the unmeasured token claim is gone', () => {
+    expect(content).not.toMatch(/resume the (PM|Product Manager)/i);
+    expect(content).not.toMatch(/fewer tokens/);
+  });
+});
+
 // ── Task 42: PM decision-and-revision flow unchanged ────────────────────────
 
 describe('write-implementation-plan.md — Task 42: PM flow unchanged', () => {

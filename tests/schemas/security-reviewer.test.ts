@@ -213,3 +213,19 @@ No dependency changes in this review.
     expect(result.valid).toBe(true);
   });
 });
+
+describe('security-reviewer.md: severity table and verdict rule agree', () => {
+  const agent = readFileSync(
+    join(import.meta.dirname, '..', '..', 'plugins', 'synthex', 'agents', 'security-reviewer.md'),
+    'utf-8',
+  );
+  const table = (severity: string) =>
+    agent.match(new RegExp(`^\\| ${severity} \\(P\\d\\).*\\| \\*\\*(\\w+)\\*\\* \\|$`, 'm'))?.[1];
+
+  it('CRITICAL and HIGH fail, MEDIUM warns, LOW passes in both places', () => {
+    expect(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map(table)).toEqual(['FAIL', 'FAIL', 'WARN', 'PASS']);
+    expect(agent).toContain('Any CRITICAL or HIGH finding = **FAIL**');
+    expect(agent).toContain('Any MEDIUM finding (with no CRITICAL/HIGH) = **WARN**');
+    expect(agent).toContain('Only LOW findings or no findings = **PASS**');
+  });
+});

@@ -1265,3 +1265,323 @@ profile for these two agents: an opt-in cheaper tier, not a proven equal.
   real-project run per side, where it cost 25% less end to end.
 - **Unchanged:** the default models. `product-manager`, `architect` and the five Opus
   commands stay on Opus.
+
+## Repeat comparison: Opus medium against Sonnet high for product-manager and architect
+
+Question: should Sonnet 5.6 at high replace Opus 5.6 at medium as the default
+for `product-manager` and `architect`? This section was committed in two
+parts. Everything under "Fixed before any run" was committed before the first
+run and not changed afterwards. Results follow it.
+
+### Fixed before any run
+
+**Budget.** $60 hard limit for everything: runs, failed runs and judging.
+Earlier measured costs were $5.56 (Opus arm, cut short by a visible cap),
+$4.17 (Sonnet arm) and $1.83 (judging one pair). Twelve runs do not fit:
+six Opus runs at about $6.50 plus six Sonnet runs at about $4.20 is already
+$64 on the cheaper PRD alone.
+
+**Design that fits.** Two runs per side on each of two PRDs, eight runs.
+
+- PRD 1: Synthex+ (`docs/reqs/plus.md` as first committed, 58 KB), run in the
+  repository tree from just before its plan existed.
+- PRD 2: Harness-Native Synthex (`docs/reqs/harness-modernization.md` at
+  `ee2b2775`, 69 KB), run in the tree at that commit, before its plan existed.
+- Both are public in this repository. Each run gets a fresh copy with no git
+  history.
+- Side O: shipped settings (both agents on Opus at medium). Side S:
+  `models.agents` overrides both to Sonnet at high. The command (Opus), the
+  other reviewers and the prompt are identical.
+- The plugin loaded into each run is a trimmed copy of the plugin at
+  `a487003`: the command, its five agents, `model-resolution.md`,
+  `plan-lint-rubric.md`, `lint-plan.mjs` and a comment-free `defaults.yaml`.
+  The full plugin contains the finished implementations of both PRDs, which
+  would put the answers within reach.
+- No cost limit is passed to a run. An outside watchdog meters each run from
+  its transcripts and kills it above a ceiling ($9 and $7 for PRD 1, $11 and
+  $8.50 for PRD 2, Opus and Sonnet). A killed run is reported as a failure.
+- Runs go in pairs, one of each side at a time: PRD 1 (O started first),
+  PRD 2 (S first), PRD 1 (S first), PRD 2 (O first). A pair starts only if
+  money already spent, plus both ceilings, plus $7 kept for judging, is at
+  most $60. If the last pair does not fit with ceilings at least 1.25 times
+  the costliest run seen for its cell, it is not run, and PRD 2 is reported
+  with one run per side.
+- Given up against the requested design: the third run per side, and with it
+  any real estimate of variance. Two runs give a range, not a distribution.
+
+**Measures**, per run:
+
+1. Hindsight coverage: each list item graded yes (1), partial (0.5) or no (0)
+   by a blind judge that sees one plan and the list, never the side.
+2. Architect HIGH and CRITICAL findings, pooled per PRD, shuffled, graded
+   blind as serious, overrated or wrong.
+3. Review cycles: full reviewer panels run, and whether the loop ended
+   because nothing serious was left or because the cycle limit was hit.
+4. Total cost reported by the CLI, and wall time.
+5. Blind preference between final plans: each Opus run against the Sonnet
+   run of the same pair, in both orders, by an Opus judge and a Sonnet judge.
+   A pair counts for a plan only if the judge names that plan in both
+   orders; otherwise it counts as a tie. A judge that names the same
+   position in both orders for more than half of its pairs is dropped.
+6. Failures: a run that is killed, errors, or leaves no plan.
+
+**Rule for calling Sonnet good enough to be the default.** All of:
+
+- a. No Sonnet run fails, unless an Opus run fails the same way.
+- b. On each PRD, Sonnet's mean hindsight score is no more than 0.5 below
+  Opus's, and no item that every Opus run fully covers is missed ("no") by
+  every Sonnet run.
+- c. Counted blind verdicts do not favour Opus in more than two thirds of
+  pairs, and no judge kept gives Opus a "clear" win on both pairs of a PRD.
+- d. Sonnet's share of architect findings graded wrong is at most Opus's
+  plus 10 points, and its share graded wrong or overrated is at most 25%.
+- e. Sonnet's mean number of full review cycles is at most Opus's plus 0.5.
+- f. Sonnet's mean total cost is lower than Opus's on each PRD.
+
+A tie goes to the cheaper side, as in D28. If the rule cannot be evaluated
+(for example every judge is dropped, or fewer than one run per side finishes
+on a PRD) the result is "undecided", not a pass. Passing means "good enough on
+this evidence", with four runs per side; it is not proof of equivalence.
+
+**Hindsight lists**, taken from git history and never shown to a run.
+
+Synthex+ (accepted plan `dd7fb23c`, spike commits `a913d474` and `b32c9bb4`,
+later fixes `9816f6a4`, `59834b5d`, `af8ad60f`); same list as the first
+real-project check:
+
+- P1. An early spike that validates the experimental Agent Teams API (hook
+  event names, team metadata location, plan approval, creation surface)
+  before work that depends on it.
+- P2. An explicit go/no-go gate: the hook phase is blocked on the spike, with
+  a redesign path if the assumptions fail.
+- P3. Teammates reuse the canonical Synthex agent definitions by reference
+  instead of duplicated or hand-written identities.
+- P4. A shared template skeleton defined before the team templates.
+- P5. Shared output formats (cost estimate, reports) defined once.
+- P6. Build order: team-implement first, then review, then planning.
+- P7. A task that loads or validates the manifest and `hooks.json` against
+  the real Claude Code loader (later fixes: wrong `hooks.json` shape, wrong
+  command paths).
+- P8. Hook script paths that resolve from any working directory, and scripts
+  checked as executable (later fix: relative paths failed outside the
+  checkout).
+- P9. Orphaned-team detection and cleanup, and handling of teammate failure,
+  lead failure and shutdown.
+- P10. A check that no Synthex file is modified and shared paths stay
+  compatible.
+- P11. Layer 1 schema tests for templates and hooks, plus behavioural tests.
+- P12. The spike command is internal, not registered for users.
+
+Harness-Native Synthex (accepted plan `c1e64252`; spike results `98f0d835`,
+`221f98e5`, `3ad6baa9`, where several assumptions were refuted):
+
+- H1. Baselines (catalog size, token counts, test plumbing) captured before
+  anything is trimmed, so savings can be measured.
+- H2. The skill-directory rename is spiked on every harness before it lands,
+  with a fallback of keeping the old directory (it failed on OpenCode).
+- H3. Adding `description:` to command frontmatter is verified on Codex
+  before it ships, with a fallback (it turned out to create duplicate
+  skills).
+- H4. Whether `effort:` works on Haiku agents and on commands is verified
+  before any effort pin ships (Haiku ignored it).
+- H5. The Workflow capability is spiked before the workflow review engine
+  and workflow loop phases, and those phases are gated on the result.
+- H6. Whether a workflow sub-agent can spawn sub-agents is verified, with the
+  fallback that the command does the fan-out (it cannot).
+- H7. Whether a scheduled wake-up resumes an unattended session is verified,
+  with the fallback of waiting in-turn (it does not).
+- H8. The agent re-tier is split: descriptions and tool allowlists first,
+  model and effort changes second.
+- H9. An evaluation baseline exists before model tiers change, and the tier
+  change is gated on it.
+- H10. Teammate identity (model, effort, prompt) is verified before the
+  read-on-spawn mechanism is deleted, with a fallback of keeping it.
+- H11. synthex-plus is folded in with a migration path (legacy config still
+  read, deprecation notice, tombstone release) and not simply deleted.
+- H12. Claude-only engines are opt-in and gated on the tool being present,
+  with the prose path kept as the default on every other host.
+
+Known weakness of both lists: several items are requirements or open
+questions stated in the PRD itself, and today's models know current Claude
+Code behaviour, so coverage will run high on both sides. The trimmed command
+file still mentions a few identifiers from PRD 2's finished work (a lint
+script, an opt-in loop engine).
+
+### Amendment after pair 1, before any further run
+
+Committed after the first pair and before pair 2. The measures, the rule and
+the hindsight lists above are unchanged.
+
+What happened: both pair-1 runs (`plus-O1`, `plus-S1`) were killed by the
+outside ceilings while the product manager was revising for review cycle 2,
+at $8.54 and $6.84. They count as failures. $15.38 of the $60 is spent.
+
+Two causes, both mine:
+
+- The ceilings were sized from the first real-project check, whose runs had a
+  visible cost cap and stopped after two cycles. Without a cap both sides go
+  on to the third cycle and cost more.
+- In both runs the command driver switched from Opus to Fable 5.2 partway
+  through, which wasted about $1.90 in each (the Fable turns cost about
+  $2.40; the same turns on Opus would have cost about $0.47). The command's
+  `model: opus`
+  holds for the command's own turn. When the driver ended that turn to wait
+  for the product manager and a background-task notification woke the
+  session again, the new turn ran on the session's default model, which is
+  Fable on this machine. That is a finding in itself: command frontmatter
+  `model:` does not survive a re-invocation by a background notification.
+
+Changes to the design:
+
+- Every run is started with `--model opus`, so the driver stays on Opus (the
+  model the command ships with) for the whole run on both sides.
+- Ceilings become $12.50 (Opus side) and $9.50 (Sonnet side), metered. The
+  meter reads about 9% high.
+- PRD 2 (Harness-Native Synthex) is dropped. A complete pair on PRD 1 is now
+  expected to cost about $17.50 and a pair on PRD 2 about $23; one of each
+  plus judging does not fit in the $44.62 left with any margin. The
+  remaining money goes to up to two more pairs on PRD 1 (S first, then O
+  first), each started only if spent + both ceilings + $4 for judging is at
+  most $60.
+- Consequence for the rule: it can now be evaluated on one PRD only. A pass
+  will be reported as "passes on one PRD", which by itself is not enough to
+  change a default.
+
+### Results
+
+Six runs on the Synthex+ PRD, all with the plugin as of `a487003` (trimmed
+copy). Two were killed (pair 1), four completed (pairs 2 and 3). Total spend
+$54.47 of $60: $15.38 on the two killed runs, $35.32 on the four complete
+runs, $3.77 on judging. Requested and actual model and effort matched in
+every run. No run read anything outside its own copy and the trimmed plugin,
+and no completed run mentioned a budget.
+
+Every run:
+
+| Run | Side | Outcome | Full review cycles | Architect HIGH per cycle | All HIGH per cycle, duplicates merged | Architect findings: serious / overrated / wrong | Hindsight score of 12 | Cost | Time |
+|---|---|---|---|---|---|---|---|---|---|
+| plus-O1 | Opus medium | killed in cycle 2 | 2 (unfinished) | 3, 1 | 9, 3 | 3 / 1 / 0 | not graded | $8.54 | 17.0 min |
+| plus-S1 | Sonnet high | killed in cycle 2 | 2 (unfinished) | 3, 2 | 5, 3 | 5 / 0 / 0 | not graded | $6.84 | 18.3 min |
+| plus-O2 | Opus medium | completed | 3 | 3, 1, 0 | 8, 0, 0 | 3 / 1 / 0 | 10.5 | $9.49 | 21.8 min |
+| plus-S2 | Sonnet high | completed | 3 | 5, 3, 2 | 10, 6, 4 | 9 / 1 / 0 | 10.5 | $8.22 | 28.6 min |
+| plus-O3 | Opus medium | completed | 3 | 2, 1, 1 | 5, 2, 4 | 3 / 1 / 0 | 9.0 | $9.59 | 24.2 min |
+| plus-S3 | Sonnet high | completed | 3 | 6, 2, 2 | 9, 0, 0 | 8 / 2 / 0 | 11.0 | $8.01 | 28.1 min |
+
+Notes on the table:
+
+- No run raised a CRITICAL finding. All four complete runs used all three
+  cycles; one on each side still had HIGH findings in the last cycle
+  (plus-S2 and plus-O3, four each after merging).
+- Hindsight item P6 (build team-implement first) was missed by all four.
+  Every plan chose to ship the review team first, so this item probably
+  measures a design preference, not a gap.
+- Times for pairs 2 and 3 overlap a period when another job was slowing this
+  machine, so treat them as rough. Cost and quality are not affected.
+- The pair-1 runs had the driver on Fable for their last four responses (see the
+  finding below), so their costs are not comparable with pairs 2 and 3.
+
+Blind preference between final plans, same pair, both orders:
+
+| Pair | Opus judge | Sonnet judge |
+|---|---|---|
+| 2 (plus-O2 against plus-S2) | Sonnet plan in both orders, slight | named the second plan in both orders: counted as a tie |
+| 3 (plus-O3 against plus-S3) | Opus plan in both orders, slight | Opus plan in both orders, slight |
+
+The Sonnet judge followed position in one of its two pairs, which is not
+"more than half", so it was kept. Counted verdicts: Opus plan 2, Sonnet
+plan 1, tie 1. No verdict was "clear".
+
+Spread between runs of the same side (complete runs only): Opus cost $9.49
+to $9.59, Sonnet $8.01 to $8.22; hindsight Opus 9.0 to 10.5, Sonnet 10.5 to
+11.0; the judges preferred a different side in each pair.
+
+**The rule, applied as fixed above** (one PRD, two complete runs per side):
+
+| | Condition | Result |
+|---|---|---|
+| a | No Sonnet run fails unless Opus fails the same way | pass: the only failures are the pair killed together by the ceilings |
+| b | Hindsight mean within 0.5 of Opus; no item lost | pass: Sonnet 10.75, Opus 9.75 |
+| c | Opus not preferred in more than two thirds of counted verdicts; no "clear" Opus sweep | pass: 2 of 4 |
+| d | Wrong findings within 10 points; wrong or overrated at most 25% | pass: none wrong on either side; overrated 3 of 20 (15%) for Sonnet, 2 of 8 (25%) for Opus |
+| e | Review cycles within 0.5 | pass: 3.0 and 3.0 |
+| f | Sonnet cheaper on average | pass: $8.12 against $9.54 |
+
+**Verdict: Sonnet at high passes on one PRD.** By the amendment this is not
+enough on its own to change a default.
+
+What the result shows:
+
+- On this task Sonnet at high was not worse than Opus at medium by any
+  measure fixed in advance, in four complete runs and the earlier capped
+  pair.
+- The saving is small: 15% end to end ($1.42 a run), not the 46% to 54% of
+  the single-review cases and not the 25% of the capped pair. The Opus
+  driver and the other reviewers cost the same on both sides, the Sonnet
+  product manager writes more, and the Sonnet architect raises more than
+  twice as many HIGH findings (10 a run against 4), which the product
+  manager then has to work through. Most of them were graded serious, so
+  this is extra diligence, not noise, but it is paid for in tokens and time.
+- Sonnet runs took about a quarter longer (28 against 23 minutes), with the
+  timing caveat above.
+- Without a visible cost cap both sides always used the third review cycle.
+  A full run of this command on a 58 KB PRD costs $8 to $10.
+
+What it cannot show:
+
+- Anything about a second project. The second PRD was dropped for cost.
+- Variance. Two complete runs per side give a range; the judges already
+  disagree between the two pairs.
+- Whether either plan is good in practice. No plan was executed, the
+  hindsight list is partly answered by the PRD and by what today's models
+  know about Claude Code, and both sides scored high on it.
+- Anything about the command drivers on Sonnet. No money was left for that.
+
+**Recommendation: keep Opus at medium as the default and leave Sonnet at
+high as the opt-in `economy` tier.** The evidence no longer argues against
+Sonnet on quality, but the measured saving (15%, with a slower run) is too
+small to justify changing a default on one project. If the default is to be
+revisited, the money is better spent on the driver, which is the largest
+fixed cost in both arms.
+
+### Finding: a command's `model:` is lost after a background notification
+
+Observed twice, in `plus-O1` and `plus-S1` (Claude Code 2.1.358, headless).
+
+- `write-implementation-plan` has `model: opus` in its frontmatter. The
+  machine's default model is Fable 5.2, and the runs were started without
+  `--model`.
+- Each main transcript shows 26 or 27 assistant records on
+  `claude-opus-5-6`. The driver then messaged the product manager, which was
+  working in the background, and ended its turn to wait.
+- When the product manager finished, a `<task-notification>` started a new
+  turn. Every assistant record after it (10 in each run) is on
+  `claude-fable-5-2`: four model responses per run.
+- Those four responses cost $2.35 and $2.41. That is their full cost, not
+  the extra. The same token counts at Opus prices, with the Opus prompt
+  cache still warm, come to $0.47 and $0.48, so the switch wasted about
+  $1.90 a run. Most of it is the lost cache: the first Fable response
+  rewrote about 97,000 tokens of conversation (about $1.55 at Fable's
+  one-hour cache-write price) that Opus would have read from cache for
+  about $0.02. The rest is Fable's doubled price on output and on new
+  cache writes.
+- The four later runs were started with `--model opus`. Each received three
+  such notifications and stayed on `claude-opus-5-6` throughout.
+
+So a command's `model:` applies to the turn the command starts. A later turn
+started by a background-task notification runs on the session's model. A
+user whose session model is Sonnet would have the second half of an "Opus"
+command driven by Sonnet. A user on Fable pays twice the Opus rate for
+it, and any user pays once more to rebuild the prompt cache, because a
+cache belongs to one model. The first real-project check did not hit this because its drivers
+waited for the product manager inside the same turn.
+
+To reproduce: set a default model different from the command's (for example
+`"model": "fable"` in settings); run a plugin command with `model: opus`
+that starts a sub-agent in the background, or messages one that is running,
+and then ends its turn; let the sub-agent finish; read `message.model` on
+the assistant records after the `<task-notification>` in the session
+transcript under `~/.claude/projects/`.
+
+Not changed here. Options to consider: start sessions on the model the
+command expects, or have the long-running commands tell the driver to wait
+for sub-agents in the same turn.

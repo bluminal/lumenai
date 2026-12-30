@@ -220,10 +220,10 @@ describe('Task 70 Step 1b: "detected — opt in manually" listing', () => {
   const listing = paragraphOf(s1b, '**Detected — opt in manually.**') + '\n' + s1b.slice(s1b.indexOf('**Detected — opt in manually.**'));
   const manualLines = listing.split('\n').filter((l) => /^- `(grok|cursor-agent)`/.test(l));
 
-  it('is shown as text, not as a new option (still exactly 3 numbered options)', () => {
+  it('is shown as text, not as a new option (still exactly 4 numbered options)', () => {
     expect(listing).toContain('print this listing as plain text before the question. It is NOT an option and adds no question');
     const options = s1b.split('\n').filter((l) => /^> \d+\. /.test(l));
-    expect(options).toHaveLength(3);
+    expect(options).toHaveLength(4);
     expect(options.join('\n')).not.toMatch(/opt in manually/i);
   });
 

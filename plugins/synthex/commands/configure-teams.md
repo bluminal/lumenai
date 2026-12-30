@@ -23,6 +23,8 @@ Per D11 (docs/plans/harness-modernization.md), this command is **ungated** — u
 
 ## Workflow
 
+Before the first step, print this notice once, then continue: "Standing review pools will be removed in the next major version of Synthex. Reviews keep working without them: /synthex:review-code and /synthex:performance-audit start fresh reviewers each time. If you rely on pools, please say so at https://github.com/bluminal/lumenai/issues."
+
 ### 0. Re-entry Check (idempotency)
 
 Read `@{config_path}` (default `.synthex/config.yaml`). If it does not exist or has no `standing_pools` key, also check the legacy `.synthex-plus/config.yaml` for one, per the D6 fallback (kept for one major version with a deprecation warning): if THAT file has a `standing_pools` block, treat this as re-entry (surface its current settings per the table below) rather than fresh configuration — but any write in Step 4 still always targets `.synthex/config.yaml` (D23), never the legacy file.
@@ -49,7 +51,7 @@ Read `@{config_path}` (default `.synthex/config.yaml`). If it does not exist or 
 Apply the chosen option:
 
 - **Re-run the wizard:** proceed to Step 1.
-- **Reset to disabled:** edit `@{config_path}` so that `standing_pools.enabled: false`. Do NOT delete the `standing_pools` block — the explicit `false` value is the signal that the user opted out (D-UO5). Print: `Standing pool routing disabled. Existing pools (if any) keep running until /synthex:stop-review-team or TTL reaping. Re-run /synthex:configure-teams to re-enable.` Exit.
+- **Reset to disabled:** edit `@{config_path}` so that `standing_pools.enabled: false`, adding the `standing_pools:` block if the file does not have one (the setting may come from the legacy file). Do NOT delete the `standing_pools` block — the explicit `false` value is the signal that the user opted out (D-UO5). Print: `Standing pool routing disabled. Existing pools (if any) keep running until /synthex:stop-review-team or TTL reaping. Re-run /synthex:configure-teams to re-enable.` Exit.
 - **Leave as-is:** print `No changes made.` Exit.
 
 ### 1. Enable Standing Review Pools?
@@ -65,7 +67,7 @@ Use the `AskUserQuestion` tool:
 
 On **Skip**:
 - Do not write any `standing_pools.*` keys.
-- Print `Standing pool routing not enabled. Run /synthex:configure-teams to enable later.` and exit.
+- Print `Nothing written. Standing pool routing stays as your personal settings have it, which is off by default. Run /synthex:configure-teams to enable it for this project.` and exit.
 
 On **Enable**: proceed to Step 2.
 
@@ -98,6 +100,8 @@ Write the following keys to `@{config_path}`:
 - `standing_pools.enabled: true`
 - `standing_pools.routing_mode: <routing_mode_choice>`
 - `standing_pools.matching_mode: <matching_mode_choice>`
+
+A project set up by `/synthex:init` has no `standing_pools` block yet: add one at the end of the file with only these three keys. If the block exists, change or add the keys inside it. Never add a second `standing_pools` block.
 
 Do NOT spawn any pool now (FR-MMT27 criterion 3 — pool spawning is the user's separate decision via `/synthex:start-review-team`).
 

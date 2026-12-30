@@ -85,8 +85,8 @@ const SKIP_THE_STEP = 'skip the step';
  */
 export const GAP_MESSAGES = Object.freeze({
   pool: 'Standing review pools require Agent Teams (the SendMessage and ListAgents tools); this host does not expose them, so pool commands are unavailable here -- use /synthex:review-code or /synthex:performance-audit for sequential review instead.',
-  ladderFallback: 'No parallel-subagent tool (Agent, Task, task, spawn_agent, or delegate_task) is in your tool list, so reviewers run sequentially instead of fanned out in one turn -- see the capability ladder in docs/standing-pool-routing.md.',
-  engineFallback: 'code_review.engine is set to workflow, but no Workflow tool is in your tool list, so this review is running the prose path instead -- see the capability ladder in docs/standing-pool-routing.md.',
+  ladderFallback: 'No parallel-subagent tool (Agent, Task, task, spawn_agent, or delegate_task) is in your tool list, so reviewers run sequentially instead of fanned out in one turn -- see the capability ladder in docs/capability-ladder.md.',
+  engineFallback: 'code_review.engine is set to workflow, but no Workflow tool is in your tool list, so this review is running the prose path instead -- see the capability ladder in docs/capability-ladder.md.',
 });
 
 /**

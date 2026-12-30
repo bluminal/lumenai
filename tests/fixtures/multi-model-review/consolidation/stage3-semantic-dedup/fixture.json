@@ -1,6 +1,6 @@
 {
   "scenario": "stage3-semantic-dedup",
-  "description": "Planted semantically-similar findings (different wording, same meaning) → merged at Stage 3 (cosine ≥ 0.85). Truly distinct findings remain separate.",
+  "description": "Two findings with the same meaning in different words, and no embedding tool installed -> Stage 3 is skipped, no similarity score is made up, and nothing is lost.",
   "input_findings": [
     {
       "finding_id": "perf.api.fetchUsers.n-plus-one",
@@ -10,7 +10,11 @@
       "symbol": "fetchUsers",
       "severity": "medium",
       "category": "performance",
-      "source": { "reviewer_id": "code-reviewer", "family": "anthropic", "source_type": "native-team" }
+      "source": {
+        "reviewer_id": "code-reviewer",
+        "family": "anthropic",
+        "source_type": "native-team"
+      }
     },
     {
       "finding_id": "perf.api.fetchUsers.lazy-loading",
@@ -20,7 +24,11 @@
       "symbol": "fetchUsers",
       "severity": "high",
       "category": "performance",
-      "source": { "reviewer_id": "codex-review-prompter", "family": "openai", "source_type": "external" }
+      "source": {
+        "reviewer_id": "codex-review-prompter",
+        "family": "openai",
+        "source_type": "external"
+      }
     },
     {
       "finding_id": "security.auth.handleLogin.csrf",
@@ -30,7 +38,11 @@
       "symbol": "handleLogin",
       "severity": "high",
       "category": "security",
-      "source": { "reviewer_id": "security-reviewer", "family": "anthropic", "source_type": "native-team" }
+      "source": {
+        "reviewer_id": "security-reviewer",
+        "family": "anthropic",
+        "source_type": "native-team"
+      }
     }
   ],
   "config": {
@@ -38,17 +50,11 @@
     "stage3_stage4_floor": 0.7,
     "stage4_max_calls_per_consolidation": 25
   },
-  "simulated_cosine_similarities": {
-    "finding_0_vs_finding_1": 0.91,
-    "finding_0_vs_finding_2": 0.12,
-    "finding_1_vs_finding_2": 0.08
-  },
-  "embedding_source_used": "host-session",
+  "embedding_source_used": "skipped",
   "expected_stage3_outcome": {
-    "merged_pairs": [{ "indices": [0, 1], "cosine": 0.91, "merged_severity": "high" }],
+    "merged_pairs": [],
     "forwarded_to_stage4": [],
-    "left_unmerged": [],
-    "final_findings_count": 2,
-    "stage3_calls_dispatched": 1
+    "final_findings_count": 3,
+    "stage3_calls_dispatched": 0
   }
 }

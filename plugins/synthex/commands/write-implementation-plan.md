@@ -24,6 +24,52 @@ Transform a Product Requirements Document (PRD) into a prioritized, value-driven
 
 **Model Resolution:** Read `${CLAUDE_PLUGIN_ROOT}/docs/model-resolution.md` (D17). Other hosts resolve the plugin root via `.synthex/state.json`.
 
+## Critical Requirements
+
+- Every task must trace back to a requirement in the PRD
+- Prioritize developer infrastructure and tooling in early milestones (unblocks everything else)
+- Each milestone must produce a working, demonstrable increment
+- Parallelizable tasks must be explicitly identified
+- Dependencies must be accurate — a task should never depend on something in a later phase/milestone
+- Complexity grades (S/M/L) should be realistic and consistent
+- The Decisions section must capture all major planning decisions with rationale
+- The Open Questions section must track all unresolved items
+- The final plan must be as compact as possible without losing information
+- The Product Manager must address all CRITICAL and HIGH reviewer findings
+- The Product Manager may ask the user for help when unsure about feedback
+- Every task must have typed acceptance criteria — each criterion tagged `[T]`, `[H]`, or `[O]`
+- Every task that produces functional behavior must have at least one `[T]` criterion
+- `[O]` criteria must live at the milestone or phase level, not individual tasks
+- Tasks with `[H]` criteria must be flagged in the parallelization notes so execution commands can schedule user reviews efficiently
+
+## Native Looping
+
+**Loop engine (FR-HM19, D34):** when `--loop` is set, before the first iteration run `bash <plugin-root>/scripts/lib/config-get.sh native_looping.engine prose`; if it prints exactly `workflow`, `--loop-isolated` is not set, and a `Workflow` tool is in your tool list, Read `${CLAUDE_PLUGIN_ROOT}/docs/engines/loop-workflow.md` and follow it (this instruction is the `Workflow` opt-in, D31); otherwise follow this command's Stage 1 loop prose unchanged, never a host feature named Workflow. `<plugin-root>` is the installed plugin root (other hosts: `plugin_root` in `.synthex/state.json`).
+
+### Emission Point
+
+Emit `<promise>{completion_promise}</promise>` (the resolved `completion_promise`) in the iteration's final response when ALL of the following hold:
+
+- The implementation plan file has been written to disk.
+- Every PRD requirement is reflected in at least one task in the plan.
+- The plan contains no `TBD`, `<placeholder>`, `???`, or open-question markers in task descriptions or acceptance criteria.
+- A follow-up iteration would not add new tasks or refine existing ones (the agent's judgment — typically when reviewers' suggested edits have been incorporated and no further drafts are pending).
+
+Do NOT emit the promise while the plan still contains unresolved questions or TBD markers, or while a review-loop cycle is in flight. Subsequent iterations should consolidate review feedback into the plan; the loop terminates when the plan stabilizes.
+
+### Iteration Body
+
+When `--loop` is set, this workflow runs once per iteration, gated by ONE Bash call: `loop-step.sh advance <loop-id>` (FR-HM18 durability boundary; non-zero exit means stop). See [`shared-iter`](../docs/native-looping.md#shared-iter) / [`subagent-iter`](../docs/native-looping.md#subagent-iter) (`--loop-isolated`) for the call and cross-host resolution. On promise match run `loop-step.sh finish <loop-id> completed`; else loop back. State: `.synthex/loops/<loop-id>.json` ([FR-NL8](../docs/native-looping.md#state)); auto-compaction-safe since state and output live on disk.
+
+The iteration marker (`[loop <loop-id> iteration <N>/<max>]`) prints to stdout before each iteration's workflow runs. See [`markers`](../docs/native-looping.md#markers).
+
+### See Also
+
+- [`plugins/synthex/docs/native-looping.md`](../docs/native-looping.md) — full iteration-framework spec.
+- `/synthex:loop` — generic prompt loop (no command body).
+- `/synthex:list-loops`, `/synthex:cancel-loop` — loop management.
+- Plan: `docs/plans/native-looping.md` (Tasks 13–21, FR-NL1–FR-NL45).
+
 ## Core Responsibilities
 
 You orchestrate the creation of a high-quality implementation plan through:
@@ -59,12 +105,6 @@ Every task in the implementation plan must have acceptance criteria. Each criter
 
 Check for a project configuration file at `@{config_path}`. If it exists, load the reviewer configuration and merge with defaults for any unspecified values. If it does not exist, load the defaults from the plugin's `config/defaults.yaml` file (located relative to this command at `../config/defaults.yaml`).
 
-**How configuration works:**
-
-1. The plugin ships a complete default configuration at `config/defaults.yaml`
-2. Projects can override any setting by creating `.synthex/config.yaml` in their repo root (use the `init` command to scaffold this file)
-3. Only settings present in the project config override the defaults — unspecified values fall through to `config/defaults.yaml`
-
 **Default values** (from `config/defaults.yaml`):
 
 | Setting | Default |
@@ -78,8 +118,6 @@ Check for a project configuration file at `@{config_path}`. If it exists, load t
 | `concurrent_tasks` | 3 (max parallelizable tasks per milestone) |
 
 **Review loop config resolution order:** `implementation_plan.review_loops` > global `review_loops` > hardcoded default (max_cycles: 2, min_severity_to_address: high).
-
-Projects can customize by running `init` to create `.synthex/config.yaml`, then editing it. They can add reviewers (e.g., a security reviewer, compliance reviewer), disable defaults that aren't relevant, adjust max review cycles, or change the minimum severity threshold. See the Project Configuration section below for full details.
 
 ### 2. Read and Understand Requirements
 
@@ -106,7 +144,9 @@ Launch the **Product Manager sub-agent** to conduct an interactive Q&A with the 
 - Understand constraints not captured in the PRD
 - Fill gaps before drafting the plan
 
-**Important:** Claude Code strips `AskUserQuestion` from sub-agents, so the PM returns its questions (3-5 at a time) in a `## Questions for the User` section. YOU ask them via `AskUserQuestion`, then resume the PM with the answers. Repeat until it returns no questions. Never answer them yourself.
+**Important:** Claude Code strips `AskUserQuestion` from sub-agents, so the PM returns its questions (3-5 at a time) in a `## Questions for the User` section. YOU ask them via `AskUserQuestion`, then launch a new PM with the answers. Repeat until it returns no questions. Never answer them yourself.
+
+**PM launch rule** (here and in Steps 5.5, 6 and 7): start every PM as a NEW sub-agent in the foreground (`run_in_background: false`), never by resuming an earlier one. A resumed PM answers in the background, and the rest of this command then runs on the session's own model. Give it the plan path, `@{requirements_path}`, and the findings or all questions and answers so far.
 
 ### 5. Draft the Implementation Plan
 
@@ -126,7 +166,7 @@ Before peer review, run a fast structural audit (FR-HM26, zero-token). Run `plug
 
 **Process:**
 
-1. The script prints a JSON report (exit 0 clean, exit 2 = CRITICAL/HIGH) -- hand it to the PM as-is.
+1. The script prints a JSON report (exit 0 clean, exit 2 = CRITICAL/HIGH) -- hand it as-is to a new PM (launch rule, Step 4).
 2. PM addresses all CRITICAL/HIGH findings; MEDIUM at PM's discretion.
 3. Proceed to Step 6 with the lint-clean draft.
 
@@ -143,7 +183,7 @@ This is the core quality mechanism. The draft plan is reviewed by specialist sub
 1. **Structural Lint** (`lint-plan.mjs`, zero-token) — runs ONCE per draft (Step 5.5); PM addresses structural findings.
 2. **Peer Review** (all reviewers) — spawn FRESH reviewers IN PARALLEL; each is a new sub-agent, never resumed from a prior cycle.
 3. **Findings Consolidator** (Haiku-backed) — dedups/groups/sorts N reviewer outputs into a single attributed list.
-4. **PM Addresses Feedback** — PM addresses all CRITICAL and HIGH findings; PM has final say on requirements and asks the user for help when unsure.
+4. **PM Addresses Feedback** — a new PM (launch rule, Step 4) addresses all CRITICAL and HIGH findings; PM has final say on requirements and asks the user for help when unsure.
 5. If CRITICAL/HIGH findings remain unaddressed, loop back to step 2 (up to `review_loops.max_cycles`); otherwise continue to **Compactness Review**, then **Write Final Plan**.
 
 **Step 6a: Resolve Multi-Model Branch**
@@ -209,7 +249,7 @@ Each reviewer must produce feedback in this structure:
 
 **Step 6c: Consolidate Findings**
 
-**Multi-model path:** The `multi-model-review-orchestrator` has already run the full consolidation pipeline (Stages 1–6) internally. The unified consolidated envelope returned in Step 6a contains the final `findings[]` with full attribution. Pass the consolidated findings directly to the Product Manager — do NOT invoke the `findings-consolidator` again (it would be redundant). The PM receives a single consolidated findings list with attribution from all native and external reviewers, so PM's decision-and-revision flow is unchanged — it simply processes fewer, better-attributed findings.
+**Multi-model path:** The `multi-model-review-orchestrator` has already run the full consolidation pipeline (Stages 1–6) internally. The unified consolidated envelope returned in Step 6a contains the final `findings[]` with full attribution. Pass the consolidated findings directly to the Product Manager — do NOT invoke the `findings-consolidator` again (it would be redundant).
 
 **Native-only path:** Before the Product Manager reads the raw reviewer outputs, invoke the **findings-consolidator** sub-agent (Haiku-backed) with all reviewer outputs from Step 6a. The consolidator:
 
@@ -219,11 +259,11 @@ Each reviewer must produce feedback in this structure:
 - Preserves attribution (so PM knows which reviewer raised each finding)
 - Flags severity disagreements between reviewers
 
-Pass the consolidated findings list to the Product Manager instead of the raw reviewer outputs. This reduces PM's reading load substantially (typically 3-5x fewer tokens) without losing any information. If the consolidator flags a finding as a "potential duplicate" rather than merging, the PM resolves the ambiguity.
+Pass the consolidated findings list to the Product Manager instead of the raw reviewer outputs. If the consolidator flags a finding as a "potential duplicate" rather than merging, the PM resolves the ambiguity.
 
 **Step 6d: Product Manager Addresses Feedback**
 
-The Product Manager receives the consolidated findings (from the orchestrator envelope on the multi-model path, or from the findings-consolidator on the native-only path) and:
+Launch a new Product Manager (launch rule, Step 4) with the consolidated findings (from the orchestrator envelope on the multi-model path, or from the findings-consolidator on the native-only path). It:
 1. **Must address** all CRITICAL and HIGH findings (per `review_loops.min_severity_to_address` config)
 2. **May address** MEDIUM and LOW findings at its discretion
 3. **Has final say** on requirements content — if a reviewer suggests changing *what* to build, the PM decides. But feedback on *clarity* (is this task clear enough to execute?) carries high weight.
@@ -242,7 +282,7 @@ If max cycles are reached with unresolved findings, document them in the Open Qu
 
 ### 7. Compactness Review
 
-After the peer review loop completes, the Product Manager does a final compactness pass:
+After the peer review loop completes, a new Product Manager (launch rule, Step 4) does a final compactness pass:
 - Remove redundant or duplicated information
 - Tighten language — say more with fewer words
 - Ensure no information is lost in the process
@@ -399,51 +439,3 @@ implementation_plan:
       enabled: true
       focus: "Task clarity, acceptance criteria, parallelizability"
 ```
-
----
-
-## Native Looping
-
-**Loop engine (FR-HM19, D34):** when `--loop` is set, before the first iteration run `bash <plugin-root>/scripts/lib/config-get.sh native_looping.engine prose`; if it prints exactly `workflow`, `--loop-isolated` is not set, and a `Workflow` tool is in your tool list, Read `${CLAUDE_PLUGIN_ROOT}/docs/engines/loop-workflow.md` and follow it (this instruction is the `Workflow` opt-in, D31); otherwise follow this command's Stage 1 loop prose unchanged, never a host feature named Workflow. `<plugin-root>` is the installed plugin root (other hosts: `plugin_root` in `.synthex/state.json`).
-
-### Emission Point
-
-Emit `<promise>{completion_promise}</promise>` (the resolved `completion_promise`) in the iteration's final response when ALL of the following hold:
-
-- The implementation plan file has been written to disk.
-- Every PRD requirement is reflected in at least one task in the plan.
-- The plan contains no `TBD`, `<placeholder>`, `???`, or open-question markers in task descriptions or acceptance criteria.
-- A follow-up iteration would not add new tasks or refine existing ones (the agent's judgment — typically when reviewers' suggested edits have been incorporated and no further drafts are pending).
-
-Do NOT emit the promise while the plan still contains unresolved questions or TBD markers, or while a review-loop cycle is in flight. Subsequent iterations should consolidate review feedback into the plan; the loop terminates when the plan stabilizes.
-
-### Iteration Body
-
-When `--loop` is set, this workflow runs once per iteration, gated by ONE Bash call: `loop-step.sh advance <loop-id>` (FR-HM18 durability boundary; non-zero exit means stop). See [`shared-iter`](../docs/native-looping.md#shared-iter) / [`subagent-iter`](../docs/native-looping.md#subagent-iter) (`--loop-isolated`) for the call and cross-host resolution. On promise match run `loop-step.sh finish <loop-id> completed`; else loop back. State: `.synthex/loops/<loop-id>.json` ([FR-NL8](../docs/native-looping.md#state)); auto-compaction-safe since state and output live on disk.
-
-The iteration marker (`[loop <loop-id> iteration <N>/<max>]`) prints to stdout before each iteration's workflow runs. See [`markers`](../docs/native-looping.md#markers).
-
-### See Also
-
-- [`plugins/synthex/docs/native-looping.md`](../docs/native-looping.md) — full iteration-framework spec.
-- `/synthex:loop` — generic prompt loop (no command body).
-- `/synthex:list-loops`, `/synthex:cancel-loop` — loop management.
-- Plan: `docs/plans/native-looping.md` (Tasks 13–21, FR-NL1–FR-NL45).
-
-## Critical Requirements
-
-- Every task must trace back to a requirement in the PRD
-- Prioritize developer infrastructure and tooling in early milestones (unblocks everything else)
-- Each milestone must produce a working, demonstrable increment
-- Parallelizable tasks must be explicitly identified
-- Dependencies must be accurate — a task should never depend on something in a later phase/milestone
-- Complexity grades (S/M/L) should be realistic and consistent
-- The Decisions section must capture all major planning decisions with rationale
-- The Open Questions section must track all unresolved items
-- The final plan must be as compact as possible without losing information
-- The Product Manager must address all CRITICAL and HIGH reviewer findings
-- The Product Manager may ask the user for help when unsure about feedback
-- Every task must have typed acceptance criteria — each criterion tagged `[T]`, `[H]`, or `[O]`
-- Every task that produces functional behavior must have at least one `[T]` criterion
-- `[O]` criteria must live at the milestone or phase level, not individual tasks
-- Tasks with `[H]` criteria must be flagged in the parallelization notes so execution commands can schedule user reviews efficiently

@@ -1,14 +1,13 @@
 # Synthex — Project Configuration
 #
-# This is the default configuration for the Synthex plugin.
-# To customize for your project, copy this file to:
+# These are the default settings of the Synthex plugin, and the full
+# reference. To change a setting for your project, add just that setting to
 #   .synthex/config.yaml
-# in your project root.
+# in your project root. The `init` command creates that file.
 #
-# You only need to include sections you want to override.
-# Unspecified values use the defaults shown here.
-#
-# To create this file automatically, run the `init` command.
+# Do not copy this whole file into a project: every copied value overrides
+# your personal settings, and a copied `multi_model_review.enabled: false`
+# switches multi-model review off even if you turned it on for yourself.
 #
 # Where settings can live, highest precedence first (mirrors Claude Code's
 # settings precedence, so project settings beat personal ones):
@@ -126,7 +125,7 @@ models:
     opencode:
       # `provider/model` form (OpenCode's own model-selection syntax).
       models:
-        economy: anthropic/claude-haiku-5
+        economy: anthropic/claude-haiku-5-5
         balanced: anthropic/claude-sonnet-5
         premium: anthropic/claude-opus-5-5
     gemini:
@@ -220,7 +219,7 @@ code_review:
 
   # FR-HM16 workflow review engine (Claude Code only, opt-in). "workflow"
   # only takes effect when a Workflow tool is also in the caller's tool
-  # list (capability-ladder level 2, docs/standing-pool-routing.md); every
+  # list (capability-ladder level 2, docs/capability-ladder.md); every
   # other host, and any host missing the tool, keeps running the prose
   # path below. Options: prose | workflow.
   engine: prose
@@ -276,7 +275,7 @@ code_review:
   # `verification` above (which only ever gates the prose-path agents'
   # step and is never read by the engine script). Only takes effect when
   # `engine: workflow` is also selected AND a Workflow tool is present
-  # (docs/standing-pool-routing.md capability-ladder level 2); a no-op
+  # (docs/capability-ladder.md capability-ladder level 2); a no-op
   # everywhere else. When `on`: every CRITICAL/HIGH finding surviving the
   # engine's dedupe gets 3 independent Sonnet 5 refuters (`effort: low`,
   # per Task 7) in `parallel()` — cost is 3x the CRITICAL/HIGH finding
@@ -634,7 +633,7 @@ multi_model_review:
   consolidation:
     # Stage 2 lexical Jaccard merge threshold (default 0.8 per FR-MR14).
     stage2_jaccard_threshold: 0.8
-    # Stage 3 (embedding-based) — Phase 7 follow-up; not active in v1.
+    # Stage 3 (embedding-based). Runs only when `llm embed` works; skipped otherwise.
     stage3_embedding_threshold: 0.85
     stage4:
       # Per-consolidation hard cap on Stage 4 LLM tiebreaker calls (D18).

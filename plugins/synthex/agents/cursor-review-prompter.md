@@ -2,6 +2,8 @@
 model: haiku
 description: "Adapter that invokes the Cursor Agent CLI as an external code-review proposer in multi-model review."
 tools: Bash, Read, Write
+maxTurns: 20
+omitClaudeMd: true
 ---
 
 # Cursor Review Prompter
@@ -61,7 +63,7 @@ The runner scans tool calls first (D38); then `Named models unavailable` → `cl
 
 ### 6. Retry-Once on Parse Failure
 
-The runner re-invokes once on `parse_failed` (see adapter-common.md); a second one is terminal.
+The runner re-invokes once on `parse_failed` (see adapter-common.md); a second is terminal.
 
 ### 7. Normalize to Canonical Envelope
 
@@ -78,7 +80,7 @@ Return the runner's stdout unchanged.
 ## Known Gotchas
 
 1. **User hooks run:** hooks the user's Cursor loads, apparently including Claude Code hooks, fire once per review; the runner never edits hook config (D41).
-2. **Local state:** Cursor stores a copy of each review under `~/.cursor`; the runner deletes its run's `projects` and `chats` entries, nothing else (D42).
+2. **Local state:** Cursor copies each review to `~/.cursor`; the runner deletes its run's `projects` and `chats` entries (D42).
 3. **Free plan:** the Free plan cannot run a named model: `cli_failed` (upgrade, or remove the reviewer), never an Auto fallback; `--auth-check` cannot see the plan (D43).
 4. **Billing:** each call and retry adds ~16k tokens of Cursor context; no slug rules out Max Mode.
 5. **CLI drift:** re-run Task 67's C7 deny-file check after each Cursor update.

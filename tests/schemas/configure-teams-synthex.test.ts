@@ -151,6 +151,12 @@ describe('configure-teams.md — Task 19 structural validation', () => {
       expect(matches.length).toBeGreaterThanOrEqual(4);
     });
   });
+
+  it('adds a missing standing_pools block, on enable and on reset, and never a second one', () => {
+    expect(content).toMatch(/has no `standing_pools` block yet: add one at the end of the file with only these three keys/);
+    expect(content).toContain('Never add a second `standing_pools` block');
+    expect(content).toMatch(/Reset to disabled:\*\*.*adding the `standing_pools:` block if the file does not have one/);
+  });
 });
 
 // ── Helpers ──────────────────────────────────────────────────────────

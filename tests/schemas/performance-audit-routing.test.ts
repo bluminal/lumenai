@@ -199,9 +199,9 @@ describe('performance-audit.md — Task 57 [T] acceptance criteria (inline disco
 
   // ── [T] Task 49 (FR-HM21): Capability Ladder — this doc points at the canonical one ──
   describe('Task 49 (FR-HM21): capability ladder', () => {
-    it('this doc points at the canonical Capability Ladder section in the review-code routing doc', () => {
+    it('this doc points at the canonical Capability Ladder doc', () => {
       expect(content).toMatch(/## Capability Ladder \(FR-HM21\)/);
-      expect(content).toContain('docs/standing-pool-routing.md');
+      expect(content).toContain('docs/capability-ladder.md');
     });
 
     it('performance-audit.md Step 4 selects spawn vs. inline by tool presence, per the ladder', () => {

@@ -71,4 +71,6 @@ The immediate cleanup invariant applies. Right after a successful merge, remove 
 - **Orca:** `orca worktree rm --worktree path:<checkout-path> --json`
 - **Herdr:** `herdr worktree remove --workspace <workspace-id>`
 
-Never pass `--force`. If removal fails or the checkout has uncommitted changes, keep it, and report the exact workspace and blocker to the user. Delete `$run_dir` once every task in the batch is merged or reported.
+Never pass `--force`. If removal fails or the checkout has uncommitted changes, keep it, and report the exact workspace and blocker to the user. After the batch's last merge, follow "Test the merged result" in `next-priority.md`.
+
+Delete `$run_dir` once every task in the batch is merged or reported.

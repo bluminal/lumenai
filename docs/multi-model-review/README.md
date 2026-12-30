@@ -157,8 +157,8 @@ Once all proposers have returned, the orchestrator runs a six-stage consolidatio
 
 1. **Fingerprint dedup (mechanical).** Findings that share an exact `finding_id` (`<category>/<subcategory>/<rule-slug>`) are grouped. One in, one out. This is the cheap fast majority of dedup.
 2. **Lexical dedup within co-located buckets.** For findings that share a `(file, symbol)` tuple but have different `finding_id`s, compute title similarity (Jaccard / MinHash). Above 0.8 → merge.
-3. **Semantic dedup within co-located buckets.** For the remainder, compute cosine similarity on title+description embeddings. Above 0.85 → merge.
-4. **LLM tiebreaker for ambiguous pairs.** For pairs above 0.7 but below 0.85 embedding similarity, the orchestrator asks itself: "Are these the same issue?" with position randomized.
+3. **Semantic dedup within co-located buckets.** For the remainder, compute cosine similarity on title+description embeddings. Above 0.85 → merge. This needs the `llm` CLI with an embedding model; without it the stage is skipped and the audit file says so.
+4. **LLM tiebreaker for ambiguous pairs.** For pairs above 0.7 but below 0.85 embedding similarity (or, when stage 3 was skipped, pairs whose titles share at least 30% of their words), the orchestrator asks itself: "Are these the same issue?" with position randomized.
 5. **Severity reconciliation.** When reviewers agree → use the agreed severity. When they disagree by one level → take the max, record the range. When they disagree by two or more → trigger a judge step with chain-of-thought reasoning.
 6. **Contradiction detection + Chain-of-Verification.** When two findings make opposing claims about the same location ("add retry" vs. "don't retry — not idempotent"), the orchestrator re-reads the relevant artifact section *independently* of either reviewer's prose ([CoVe, arXiv:2309.11495](https://arxiv.org/abs/2309.11495)) and adjudicates against the source rather than the writing.
 
