@@ -147,6 +147,12 @@ describe('PRD authoring', () => {
       expect(pm).toMatch(/do not raise its missing legend, tags, source lines or Source Map as a finding, and do not add them/);
     });
 
+    it('treats an inferred acceptance criterion as an assumption', () => {
+      // Live run: "a second event on the same date is refused" was written into a [U] requirement unasked.
+      expect(pm).toMatch(/\*\*A tag covers the whole requirement, acceptance criteria included\.\*\*/);
+      expect(pm).toMatch(/Do not write it into an `\[S\]` or `\[U\]` requirement and mention it afterwards/);
+    });
+
     it('requires a citation to be specific enough to check', () => {
       expect(pm).toMatch(/"From the meeting notes" is not a citation/);
     });
