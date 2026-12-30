@@ -157,8 +157,8 @@ describe('prompt-file reviewer contracts', () => {
   });
 
   it('the workflow args contract records that the caller resolves the file', () => {
-    const routing = readFileSync(join(pluginRoot, 'docs', 'standing-pool-routing.md'), 'utf-8');
-    expect(routing).toContain('{id, promptBody}');
-    expect(routing).toMatch(/has no `fs`/);
+    const ladder = readFileSync(join(pluginRoot, 'docs', 'capability-ladder.md'), 'utf-8');
+    expect(ladder).toContain('{id, promptBody}');
+    expect(ladder).toMatch(/has no `fs`/);
   });
 });

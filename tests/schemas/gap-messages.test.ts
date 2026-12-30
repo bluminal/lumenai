@@ -92,9 +92,9 @@ describe('Task 47 (FR-HM24, D11): gap-messages.test.ts', () => {
       expect(GAP_MESSAGES.ladderFallback).not.toMatch(/\bWorkflows\b/);
     });
 
-    it('standing-pool-routing.md documents the ladder and prints GAP_MESSAGES.ladderFallback verbatim', () => {
+    it('capability-ladder.md documents the ladder and prints GAP_MESSAGES.ladderFallback verbatim', () => {
       const doc = readFileSync(
-        join(repoRoot, 'plugins', 'synthex', 'docs', 'standing-pool-routing.md'),
+        join(repoRoot, 'plugins', 'synthex', 'docs', 'capability-ladder.md'),
         'utf8',
       );
       expect(doc).toContain(GAP_MESSAGES.ladderFallback);

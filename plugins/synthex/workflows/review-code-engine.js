@@ -17,7 +17,7 @@ export const meta = {
  * `plugin.json` entry (confirmed by the Task 9 spike,
  * docs/specs/harness-modernization/spikes.md "Task 9 — Workflow
  * capability spike"). Invoked by the capability ladder's level 2
- * (plugins/synthex/docs/standing-pool-routing.md, "## Capability Ladder
+ * (plugins/synthex/docs/capability-ladder.md, "## Capability Ladder
  * (FR-HM21)") as `Workflow {"name": "synthex:review-code-engine"}` once
  * the command's own instruction to call it is the opt-in the Workflow
  * tool's contract requires (D31).
@@ -652,7 +652,7 @@ function safeJsonParse(text) {
 //
 // Config resolution, standing-pool discovery, sandbox-yolo confirmation,
 // and diff resolution stay in the command preamble (review-code.md /
-// docs/standing-pool-routing.md) per FR-HM16 — scripts have no filesystem,
+// docs/capability-ladder.md) per FR-HM16 — scripts have no filesystem,
 // shell, Date.now(), or AskUserQuestion. Everything this script needs
 // arrives pre-resolved via `args`.
 //
@@ -662,7 +662,7 @@ function safeJsonParse(text) {
 // across turns: on a FAIL verdict it re-invokes
 // `Workflow {"name": "synthex:review-code-engine"}` for the next cycle, passing
 // the incremented `cycle` and a compact summary of unresolved findings as
-// `priorCycleSummary` (see docs/standing-pool-routing.md's "Level 2's
+// `priorCycleSummary` (see docs/capability-ladder.md's "Level 2's
 // Workflow args contract"). Finding lifecycle (fixed / carried / new)
 // across cycles is therefore the command's responsibility, tracked across
 // its repeated invocations via `priorCycleSummary` — a fresh script run

@@ -153,9 +153,9 @@ describe('review-code.md — Tasks 54+55 [T] acceptance criteria (inline discove
 
   // ── [T] Task 49 (FR-HM21): Capability Ladder — level 1 is nested in it ────
   describe('Task 49 (FR-HM21): capability ladder', () => {
-    it('the routing doc documents pool routing as ladder level 1', () => {
+    it('the routing doc names pool routing as ladder level 1 and points at the ladder doc', () => {
       expect(content).toMatch(/## Capability Ladder \(FR-HM21\)/);
-      expect(content).toMatch(/\*\*Pool routing\.\*\*/);
+      expect(content).toContain('level 1 of the capability ladder in `docs/capability-ladder.md`');
     });
 
     it('review-code.md Step 4 selects fan-out vs. sequential by tool presence, per the ladder', () => {
