@@ -1053,9 +1053,14 @@ the cheaper tier finds at least as many planted issues overall and loses no
 more than one on any single case; a tie goes to the cheaper tier; **if every
 tier scores perfectly the cases are too easy and prove nothing.**
 
-**Outcome: every tier scored perfectly, so the sweep does not justify moving
-any default tier.** It did settle the `premium` profile (Fable did not beat
-Opus) and it verified how model and effort overrides are applied.
+**Outcome: every tier scored perfectly, so the sweep proves nothing about
+the default tier.** It did settle the `premium` profile (Fable did not beat
+Opus) and it verified how model and effort overrides are applied. The owner
+then decided to run `product-manager` and `architect` at `effort: medium` and
+`write-adr` at `effort: high`: a judgment based on these saturated results
+plus Anthropic's guidance to start Opus 5.6 at medium, not a proven
+equivalence. A follow-up run on one real project compared Opus against
+Sonnet for the two agents (see "Real-project check").
 
 ### Cases
 
@@ -1168,7 +1173,7 @@ cases.
 | Command frontmatter `model:` | yes | probe commands under `--model sonnet` ran on `claude-opus-5-6` (`model: opus`) and `claude-haiku-5-5` (`model: haiku`); under `--model opus`, `model: sonnet` ran on `claude-sonnet-5-6`. This closes the D15 caveat (2.1.281 ran a `model: haiku` command on Opus). |
 | Command frontmatter `effort:` | yes | transcripts record `effort: xhigh` and `effort: low` for the probe commands |
 | Profile `model` on a spawned agent | yes | Agent tool call carried `model: opus`; sub-agent ran on `claude-opus-5-6` |
-| Profile `effort` on a spawned agent | yes | with `models.profile: economy` the orchestrator passed `effort: medium` to the Agent tool and the architect's transcript recorded `medium`; the control spawn with no override recorded `high` (frontmatter) |
+| Profile `effort` on a spawned agent | yes | with `models.profile: economy` (which then meant medium for the two Opus agents) the orchestrator passed `effort: medium` to the Agent tool and the architect's transcript recorded `medium`; the control spawn with no override recorded `high` (frontmatter) |
 
 The Agent tool has an `effort` parameter next to `model`. The Model
 Resolution paragraph named only `model`; it now names both.
@@ -1177,12 +1182,85 @@ Also observed, not changed here: the `haiku` alias now resolves to Haiku 5.5,
 which records an effort (`medium` when the key is absent). The "Haiku ignores
 `effort:`" finding in Task 7 was about Haiku 4.5.
 
+### Real-project check: Opus medium against Sonnet high, end to end
+
+One run per side of `/synthex:write-implementation-plan` on the Synthex+ PRD
+(`docs/reqs/plus.md` as first committed, 58 KB), full review loop, in a
+throwaway copy of the repository tree from just before the plan existed (no
+git history, no later plan, no ADR). Arm A is the shipped setting
+(`product-manager` and `architect` on Opus 5.6 at medium). Arm B overrides
+both to Sonnet 5.6 at high through `models.agents`. The command itself (Opus)
+and the other reviewers (Sonnet, Haiku) are the same in both. Models and
+efforts were read back from every transcript and matched. Neither run read
+anything outside its copy, and no outside review tool was called.
+
+A hindsight list of 12 things the accepted plan and later fixes showed a good
+plan needed was written from git history before the runs and never shown to
+them (for example: validate the experimental API before building on it; a
+go/no-go gate; check `hooks.json` against the real loader, which a later fix
+had to correct; hook script paths that work from any directory, another later
+fix).
+
+| | A: Opus medium | B: Sonnet high |
+|---|---|---|
+| Review cycles | 2 full, plus a third with one reviewer | 2 full |
+| HIGH findings per cycle, after merging duplicates (no CRITICAL in either) | 10, 5, 5 | 10, 4 |
+| Architect HIGH findings, cycle 1 then 2 | 5, 1 | 6, 3 |
+| Architect HIGH findings rated blind: serious / overrated / wrong | 6 / 0 / 0 | 8 / 1 / 0 |
+| Hindsight items: yes / partial / no | 8 / 3 / 1 | 9 / 2 / 1 |
+| Total cost | $5.56 | $4.17 |
+| Wall time | 15.9 min | 12.8 min |
+| Final plan | 30 tasks, 42 KB | 26 tasks, 33 KB |
+| Blind preference, Opus judge, both orders | preferred twice (slight) | |
+| Blind preference, Sonnet judge, both orders | preferred once (slight) | preferred once (slight) |
+
+What this shows:
+
+- **Sonnet did not fall apart on a real, long task.** It finished the loop in
+  the same number of full cycles, caught the same hindsight items (both plans
+  missed the same one, the build order, and both caught the two later-fix
+  items at least in part), and its architect findings were as sound as
+  Opus's. The clean-plan hint of severity inflation did not repeat: one of
+  nine findings was overrated.
+- **The saving end to end was 25%, not the 46% to 54% of the single-review
+  cases.** The Opus command driver and the other reviewers cost the same in
+  both arms, and the Sonnet product manager wrote more.
+- **Judges leaned to the Opus plan, slightly.** Three of four blind votes,
+  every one "slight". The Sonnet judge picked whichever plan came second,
+  which is position bias, so only the Opus judge's two votes carry weight.
+
+What it cannot show:
+
+- **One run per side.** Run-to-run variation on a task like this is easily
+  larger than the differences in the table.
+- **The cost caps leaked into the runs.** Each run had a hard cap ($6.00 and
+  $4.50). Arm A came within $0.44 of its cap and its driver said so: it cut
+  cycle 3 to one reviewer and made the last edits itself. So arm A's third
+  cycle and part of its cost are artefacts of the test.
+- **Hindsight is contaminated.** Today's models know the real Claude Code
+  hook schema, so both plans "caught" bugs that were unknown when the PRD was
+  written.
+- **A plan is not an implementation.** Nobody executed either plan.
+
+Conclusion: nothing moves to Sonnet on this evidence. It is enough to justify
+a proper comparison (three runs per side on two PRDs, no visible cap), and it
+makes Sonnet at high a reasonable candidate for the `economy` profile, which
+is otherwise empty.
+
 ### What changed, what did not
 
-- `premium`: `product-manager` and `architect` deltas removed (both now run
-  at their frontmatter tier, Opus at high); `security-reviewer` moves from
-  Sonnet at xhigh to Opus at high. Opus high matched Sonnet high on the
-  existing security cases at twice the cost; those cases are also saturated,
-  so this is a judgment call for the quality tier, not a measured gain.
-- No frontmatter changed. `product-manager`, `architect` and the five Opus
-  commands stay where they were.
+- **Default tier (owner decision, not proven):** `product-manager` and
+  `architect` go from `effort: high` to `effort: medium`, still on Opus.
+  `write-adr` goes from `effort: xhigh` to `effort: high`. Basis: the
+  saturated sweep above showed no loss at medium, and Anthropic's guidance is
+  to start Opus 5.6 at medium.
+- **`premium`:** no Fable. `product-manager` and `architect` are listed at
+  Opus high (the pre-change default), and `security-reviewer` moves from
+  Sonnet at xhigh to Opus at high. The security move is an owner decision:
+  Opus high matched Sonnet high on the existing security cases at twice the
+  cost, and those cases are saturated too.
+- **`economy`:** empty. Its only delta was medium effort for the two Opus
+  agents, which is now the default, so it currently saves nothing over
+  `balanced`.
+- **Unchanged:** the models. `product-manager`, `architect` and the five Opus
+  commands stay on Opus.
