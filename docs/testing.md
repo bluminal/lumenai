@@ -1422,7 +1422,9 @@ Two causes, both mine:
   visible cost cap and stopped after two cycles. Without a cap both sides go
   on to the third cycle and cost more.
 - In both runs the command driver switched from Opus to Fable 5.2 partway
-  through, which added about $2.40 to each. The command's `model: opus`
+  through, which wasted about $1.90 in each (the Fable turns cost about
+  $2.40; the same turns on Opus would have cost about $0.47). The command's
+  `model: opus`
   holds for the command's own turn. When the driver ended that turn to wait
   for the product manager and a background-task notification woke the
   session again, the new turn ran on the session's default model, which is
@@ -1475,7 +1477,7 @@ Notes on the table:
   measures a design preference, not a gap.
 - Times for pairs 2 and 3 overlap a period when another job was slowing this
   machine, so treat them as rough. Cost and quality are not affected.
-- The pair-1 runs had the driver on Fable for their last ten turns (see the
+- The pair-1 runs had the driver on Fable for their last four responses (see the
   finding below), so their costs are not comparable with pairs 2 and 3.
 
 Blind preference between final plans, same pair, both orders:
@@ -1553,15 +1555,24 @@ Observed twice, in `plus-O1` and `plus-S1` (Claude Code 2.1.358, headless).
   working in the background, and ended its turn to wait.
 - When the product manager finished, a `<task-notification>` started a new
   turn. Every assistant record after it (10 in each run) is on
-  `claude-fable-5-2`. That part cost $2.35 and $2.41.
+  `claude-fable-5-2`: four model responses per run.
+- Those four responses cost $2.35 and $2.41. That is their full cost, not
+  the extra. The same token counts at Opus prices, with the Opus prompt
+  cache still warm, come to $0.47 and $0.48, so the switch wasted about
+  $1.90 a run. Most of it is the lost cache: the first Fable response
+  rewrote about 97,000 tokens of conversation (about $1.55 at Fable's
+  one-hour cache-write price) that Opus would have read from cache for
+  about $0.02. The rest is Fable's doubled price on output and on new
+  cache writes.
 - The four later runs were started with `--model opus`. Each received three
   such notifications and stayed on `claude-opus-5-6` throughout.
 
 So a command's `model:` applies to the turn the command starts. A later turn
 started by a background-task notification runs on the session's model. A
 user whose session model is Sonnet would have the second half of an "Opus"
-command driven by Sonnet, and a user on Fable pays twice the Opus rate for
-it. The first real-project check did not hit this because its drivers
+command driven by Sonnet. A user on Fable pays twice the Opus rate for
+it, and any user pays once more to rebuild the prompt cache, because a
+cache belongs to one model. The first real-project check did not hit this because its drivers
 waited for the product manager inside the same turn.
 
 To reproduce: set a default model different from the command's (for example
