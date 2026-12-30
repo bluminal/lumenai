@@ -188,7 +188,7 @@ This is the core quality mechanism. The draft plan is reviewed by specialist sub
 
 **Step 6a: Resolve Multi-Model Branch**
 
-Resolve `--multi-model`/`--no-multi-model` flags (FR-MR6) against the master `multi_model_review.enabled` and per-command `multi_model_review.per_command.write_implementation_plan.enabled` config — flag value overrides config. **No complexity gate is consulted (FR-MR22)** — unlike `review-code`'s complexity gate, there is no "trivial plan" path, so the orchestrator ALWAYS runs for plan review whenever multi-model is active.
+A `--multi-model`/`--no-multi-model` flag (FR-MR6) overrides every setting. Without one, run `bash <plugin-root>/scripts/lib/config-get.sh --multi-model write-implementation-plan "@{config_path}"` (`<plugin-root>` is the installed plugin root (other hosts: `plugin_root` in `.synthex/state.json`)). It reads the master `multi_model_review.enabled` and per-command `multi_model_review.per_command.write_implementation_plan.enabled` switches from the project, personal and default settings, and one "off" anywhere wins. Multi-model is active only if it prints exactly `on`; on anything else, or an error, it is not. **No complexity gate is consulted (FR-MR22)** — unlike `review-code`'s complexity gate, there is no "trivial plan" path, so the orchestrator ALWAYS runs for plan review whenever multi-model is active.
 
 <!-- native-only path: today's write-implementation-plan native reviewer logic byte-identical to baseline (FR-MR23) -->
 
@@ -196,7 +196,7 @@ If multi-model is active, Read `${CLAUDE_PLUGIN_ROOT}/docs/plan-multi-model.md` 
 
 **Native-only active → spawn native reviewers directly:**
 
-When multi-model is NOT active (`multi_model_review.enabled: false` AND no `--multi-model` flag, OR `--no-multi-model` flag is set): run today's native-only path byte-identically (FR-MR23). For each enabled reviewer in the configuration (legacy `agent: designer` means `design-system-agent`), launch a **fresh** sub-agent IN PARALLEL with:
+When multi-model is NOT active (the switch above did not print `on`, for example after `multi_model_review.enabled: false`, AND no `--multi-model` flag, OR `--no-multi-model` flag is set): run today's native-only path byte-identically (FR-MR23). For each enabled reviewer in the configuration (legacy `agent: designer` means `design-system-agent`), launch a **fresh** sub-agent IN PARALLEL with:
 - The full draft implementation plan (current version)
 - The PRD for reference
 - The reviewer's specific focus area

@@ -1,6 +1,6 @@
 ### 1c. Sandbox-Yolo Spawn Confirmation (ADR-003 / D27 / FR-MMT21)
 
-After routing is resolved (Step 1b), enumerate every external CLI that will participate in this audit — either via fan-out to a routed standing pool's external reviewers OR via the orchestrator's external proposers when the multi-model branch fires for performance review. For each such CLI, look up `multi_model_review.external_permission_mode.<cli-name>` from `.synthex/config.yaml` (falling back to `plugins/synthex/config/defaults.yaml`).
+After routing is resolved (Step 1b), enumerate every external CLI that will participate in this audit — either via fan-out to a routed standing pool's external reviewers OR via the orchestrator's external proposers when the multi-model branch fires for performance review. For each such CLI, look up `multi_model_review.external_permission_mode.<cli-name>` with `scripts/lib/config-get.sh` from the plugin root (project, personal, then default settings).
 
 **If any CLI in the resolved roster has `sandbox-yolo` configured**, display ONE warning line per such CLI, verbatim:
 

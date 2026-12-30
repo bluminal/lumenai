@@ -212,9 +212,9 @@ Project settings beat user settings, matching [Claude Code's settings precedence
 Two narrow key classes break that order:
 
 - **User-owned — `multi_model_review.per_reviewer.*`.** Which external models are installed on a machine and what they are called is a fact about the machine, not the repo, so the user layer is consulted first. A repo asking for `qwen2.5-coder:32b` cannot override the model you actually pulled.
-- **Restrictive-wins — `multi_model_review.enabled` and any `multi_model_review.*.enabled`.** `false` in any hand-written layer disables it, the way Claude Code unions permission deny rules rather than replacing them. A repo cannot switch on sending your code to an external CLI when you have switched it off. (Plugin defaults do not vote here, so the shipped `false` is still just a default.)
+- **Restrictive-wins — `multi_model_review.enabled`, any `multi_model_review.*.enabled`, and `standing_pools.default_multi_model`.** Off in any hand-written layer disables it, the way Claude Code unions permission deny rules rather than replacing them. A repo cannot switch on sending your code to an external CLI when you have switched it off. (Plugin defaults do not vote here, so the shipped `false` is still just a default.) `false`, `no` and `off` all mean off, in any case, and so does anything Synthex cannot read, such as a broken value or a file it cannot open. In a git worktree, the main checkout's `.synthex/config.local.yaml` counts too.
 
-Setting these in your user config disables external review everywhere, whatever a repo asks for:
+Setting this in your user config disables external review everywhere, whatever a repo asks for. Only `--multi-model`, typed for one run or to start a pool, goes past it:
 
 ```yaml
 # ~/.config/synthex/config.yaml

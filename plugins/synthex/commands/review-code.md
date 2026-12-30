@@ -56,7 +56,6 @@ The iteration marker (`[loop <loop-id> iteration <N>/<max>]`) prints to stdout b
 - [`plugins/synthex/docs/native-looping.md`](../docs/native-looping.md) — full iteration-framework spec.
 - `/synthex:loop` — generic prompt loop (no command body).
 - `/synthex:list-loops`, `/synthex:cancel-loop` — loop management.
-- Plan: `docs/plans/native-looping.md` (Tasks 13–21, FR-NL1–FR-NL45).
 
 ## Core Responsibilities
 
@@ -104,7 +103,7 @@ Determines whether a `review-code` invocation takes the **native-only branch** (
 
 ### 8-Step Decision Order
 
-**Steps 1-3** resolve `multi_model_review` config (`.enabled`, `.per_command.review_code.enabled`, `.per_command.review_code.complexity_gate.*`) and `--multi-model`/`--no-multi-model` flags (FR-MR6; see "### Invocation Flags (FR-MR6)" below); if disabled at this point → take the **native-only branch**.
+**Steps 1-3:** without a flag (FR-MR6, below), run `bash <plugin-root>/scripts/lib/config-get.sh --multi-model review-code "@{config_path}"`. It reads project, personal and default settings; one "off" wins. Go on only if it prints exactly `on`; on anything else, or an error → take the **native-only branch**.
 
 <!-- native-only path: today's review-code logic byte-identical to baseline (FR-MR23) -->
 

@@ -21,6 +21,8 @@ Resolved per `multi_model_review.external_permission_mode.grok`. **Pattern 1 (re
 
 ## Behavior (FR-MR8 Responsibilities 1–8)
 
+**Off switch:** the runner checks it. Add `--multi-model` to its call only if the envelope's top-level `multi_model_flag` is `true`.
+
 ### 1. CLI Presence Check
 
 The runner checks `command -v grok`. Missing → `cli_missing` with the install one-liner below.

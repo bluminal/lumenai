@@ -35,6 +35,8 @@ Sandbox flags (`--sandbox read-only`-style) are N/A for the `aws` CLI — there 
 
 ## Behavior (FR-MR8 Responsibilities 1–8)
 
+**Off switch:** first do that check in adapter-common.md. If off, contact nothing.
+
 ### 1. CLI Presence Check
 
 Run `which aws`. Missing → `validate-findings --error cli_missing --message "pip install awscli (or brew install awscli on macOS)"`.

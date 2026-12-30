@@ -2,6 +2,13 @@
 # config-get.sh — portable dotted-key reader for Synthex config (D26).
 #
 # Usage: config-get.sh <dotted.key> [default]
+#        config-get.sh --multi-model [command] [config-file]
+#
+# The second form is the one switch for multi-model review: may code go to
+# outside tools here? It prints `on` (switched on, and nobody switched it
+# off), `off` (somebody did, or a file could not be read) or `unset` (nobody
+# said anything). [command] adds that command's own switch, e.g. review-code;
+# [config-file] adds a config file that is not in the usual place.
 #
 # Resolves a single scalar value for <dotted.key> by checking, in order:
 #
@@ -28,11 +35,16 @@
 #     are installed and what they are called is a fact about the machine, not
 #     about the repo, so the user layer is checked FIRST for these keys.
 #
-#   restrictive-wins (`multi_model_review.enabled` and any
-#     `multi_model_review.*.enabled`) — `false` wins from ANY layer, the way
-#     Claude Code's permission deny rules are unioned rather than replaced.
-#     A project cannot turn on sending this machine's code to an external CLI
-#     when the user has turned it off.
+#   restrictive-wins (`multi_model_review.enabled`, any
+#     `multi_model_review.*.enabled`, and `standing_pools.default_multi_model`)
+#     — off wins from ANY layer, the way Claude Code's permission deny rules
+#     are unioned rather than replaced. A project cannot turn on sending this
+#     machine's code to an external CLI when the user has turned it off.
+#     Only `true`, `yes` and `on` (any case) mean on. Everything else that is
+#     there means off: `false`, `no`, `off`, an empty or broken value, a form
+#     this reader does not parse, a file it cannot open. In a linked git
+#     worktree the main checkout's config.local.yaml counts too, since a
+#     gitignored file does not travel with the worktree.
 #
 # <plugin> is resolved from this script's own location (two directories
 # above plugins/synthex/scripts/lib/), so it works regardless of the
@@ -51,7 +63,8 @@
 # a pure bash + awk parser with IDENTICAL resolution semantics is used
 # otherwise. No `jq`, `yq`, or `python` is required either way.
 #
-# Fails open (D26): this script never blocks a caller with a non-zero exit
+# Fails open (D26), except for the restrictive keys above, which fail to off:
+# this script never blocks a caller with a non-zero exit
 # for a data problem. A missing file, a missing key, or an unparseable
 # (malformed) source all degrade to the [default] argument (or, for
 # malformed input specifically, to an empty value) rather than erroring.
@@ -63,6 +76,13 @@
 
 set -u
 
+SWITCH_COMMAND=""
+EXTRA_CONFIG=""
+if [ "${1:-}" = "--multi-model" ]; then
+  SWITCH_COMMAND="${2:-}"
+  EXTRA_CONFIG="${3:-}"
+  set -- --multi-model
+fi
 DOTTED_KEY="${1:-}"
 CFG_DEFAULT="${2:-}"
 
@@ -95,6 +115,158 @@ USER_CONFIG="${XDG_CONFIG_HOME:-${HOME:-/nonexistent}/.config}/synthex/config.ya
 
 DEPRECATION_NOTICE="config-get: '$DOTTED_KEY' resolved from deprecated .synthex-plus/config.yaml (D6 fallback); migrate to .synthex/config.yaml before the next major release."
 
+
+# --- Restrictive keys: one awk reader, with or without node --------------
+
+# switch_in <file> <dotted.key>: what one file says about an on/off switch.
+# Prints on, off, or nothing when the file does not mention it.
+switch_in() {
+  local dir="$1" out
+  if [ ! -e "$1" ] && [ ! -L "$1" ]; then
+    # Not there, or in a folder we may not look into.
+    while [ ! -d "$dir" ] && [ "$dir" != "${dir%/*}" ]; do dir="${dir%/*}"; done
+    if [ -d "$dir" ] && [ ! -x "$dir" ]; then echo off; fi
+    return 0
+  fi
+  if [ ! -f "$1" ] || [ ! -r "$1" ]; then echo off; return 0; fi
+  out="$(LC_ALL=C awk -v dotted="$2" '
+    function strip(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    # Splits "key: value" into KEY and VAL; returns 0 for any other line.
+    function split_key(t,    q, i, rest) {
+      q = substr(t, 1, 1)
+      if (q == "\"" || q == "\047") {
+        i = index(substr(t, 2), q)
+        rest = substr(t, i + 2)
+        if (i == 0 || rest !~ /^[ \t]*:([ \t]|$)/) return 0
+        KEY = substr(t, 2, i - 1)
+        sub(/^[ \t]*:/, "", rest)
+        VAL = strip(rest)
+        return 1
+      }
+      if (q ~ /[][{}?&*!|>%@`]/ || t ~ /^-([ \t]|$)/) return 0
+      if (match(t, /:([ \t]|$)/) == 0) return 0
+      KEY = strip(substr(t, 1, RSTART - 1))
+      VAL = strip(substr(t, RSTART + 1))
+      return 1
+    }
+    # A value without its comment and quotes; "?" when the quotes are broken.
+    function scalar(s,    q, i, rest) {
+      q = substr(s, 1, 1)
+      if (q == "\"" || q == "\047") {
+        i = index(substr(s, 2), q)
+        rest = substr(s, i + 2)
+        if (i == 0 || rest !~ /^[ \t]*(#.*)?$/) return "?"
+        return substr(s, 2, i - 1)
+      }
+      if (s ~ /^#/) return ""
+      sub(/[ \t]+#.*$/, "", s)
+      return s
+    }
+    # Open brackets minus closed ones, outside quotes and comments.
+    function brackets(s) {
+      gsub(/"[^"]*"/, "", s); gsub(/\047[^\047]*\047/, "", s)
+      sub(/(^|[ \t])#.*$/, "", s)
+      return gsub(/[[{]/, "", s) - gsub(/[]}]/, "", s)
+    }
+    # Values that go on over the next lines: block text and open brackets.
+    function opens(v, at) {
+      if (v ~ /^[|>][-+0-9]*([ \t]+#.*)?$/) { in_text = 1; text_indent = at }
+      else if (v ~ /^[[{]/) flow = brackets(v)
+    }
+    # Does the innermost open block lie on the way to the wanted key?
+    function on_the_way() { return depth > 0 && index(dotted, path[depth] ".") == 1 }
+    function handle(line,    t, at, v) {
+      t = line
+      sub(/^[ \t]+/, "", t)
+      if (t == "" ) return
+      at = length(line) - length(t)
+      if (in_text) { if (at > text_indent) return; in_text = 0 }
+      if (t ~ /^#/) return
+      if (flow > 0) { flow += brackets(t); return }
+      if (at == 0 && t ~ /^(---|\.\.\.|%.*)[ \t]*$/) return
+
+      if (t ~ /^-([ \t]|$)/) {
+        while (depth > 0 && indent[depth] > at) depth--
+        if (depth == 0 || on_the_way()) off = 1
+        sub(/^(-[ \t]*)+/, "", t)
+        opens(split_key(t) ? VAL : t, at)
+        return
+      }
+      while (depth > 0 && indent[depth] >= at) depth--
+      if (!split_key(t)) {
+        # Not a setting. Harmless as the rest of a longer value elsewhere.
+        if (depth == 0 || on_the_way()) off = 1
+        return
+      }
+      if (KEY == "<<" && (depth == 0 || on_the_way())) off = 1
+      depth++
+      indent[depth] = at
+      path[depth] = (depth > 1 ? path[depth - 1] "." : "") KEY
+      if (path[depth] == dotted) {
+        v = tolower(scalar(VAL))
+        if (depth == want && (v == "true" || v == "yes" || v == "on")) on = 1
+        else off = 1
+      } else if (on_the_way()) {
+        v = scalar(VAL)
+        if (v != "" && v != "{}" && v != "~" && v != "null") off = 1
+      }
+      opens(VAL, at)
+    }
+    BEGIN { want = split(dotted, parts, ".") }
+    NR == 1 { sub(/^\357\273\277/, "") }
+    { n = split($0, row, "\r"); for (r = 1; r <= n; r++) handle(row[r]) }
+    END { if (off || flow > 0) print "off"; else if (on) print "on" }
+  ' "$1" 2>/dev/null)" || out="off"
+  if [ -n "$out" ]; then echo "$out"; fi
+}
+
+# multi_model_switch <dotted.key>: on, off or unset over every hand-written
+# file. The plugin defaults have no say: they ship `enabled: false`.
+multi_model_switch() {
+  local file said="unset" git_dir="" main_local=""
+  # In a linked worktree, .git is a file: "gitdir: <main>/.git/worktrees/<x>".
+  if [ -f "$PROJECT_ROOT/.git" ]; then
+    IFS= read -r git_dir < "$PROJECT_ROOT/.git" || true
+    git_dir="${git_dir#gitdir: }"
+    case "$git_dir" in
+      /*|[A-Za-z]:*) ;;
+      *) git_dir="$PROJECT_ROOT/$git_dir" ;;
+    esac
+    case "$git_dir" in
+      */.git/worktrees/*) main_local="${git_dir%/.git/worktrees/*}/.synthex/config.local.yaml" ;;
+    esac
+  fi
+  for file in "$LOCAL_CONFIG" "$PROJECT_CONFIG" "$LEGACY_CONFIG" "$USER_CONFIG" "$main_local" "$EXTRA_CONFIG"; do
+    [ -n "$file" ] || continue
+    case "$(switch_in "$file" "$1")" in
+      off) echo off; return 0 ;;
+      on)
+        if [ "$file" = "$LEGACY_CONFIG" ] && [ "$said" = "unset" ]; then echo "$DEPRECATION_NOTICE" >&2; fi
+        said="on" ;;
+    esac
+  done
+  echo "$said"
+}
+
+if [ "$DOTTED_KEY" = "--multi-model" ]; then
+  answer="$(multi_model_switch multi_model_review.enabled)"
+  if [ -n "$SWITCH_COMMAND" ] && [ "$answer" != "off" ]; then
+    own="$(multi_model_switch "multi_model_review.per_command.${SWITCH_COMMAND//-/_}.enabled")"
+    # Both have to be on; either one can switch it off.
+    if [ "$own" != "on" ]; then answer="$own"; fi
+  fi
+  printf '%s\n' "$answer"
+  exit 0
+fi
+
+case "$DOTTED_KEY" in
+  multi_model_review.enabled|multi_model_review.*.enabled|standing_pools.default_multi_model)
+    case "$(multi_model_switch "$DOTTED_KEY")" in
+      on) printf 'true\n'; exit 0 ;;
+      unset) ;; # fall through to the shipped default below
+      *) printf 'false\n'; exit 0 ;;
+    esac ;;
+esac
 
 # --- Preferred path: node -----------------------------------------------
 if command -v node >/dev/null 2>&1; then
@@ -177,28 +349,9 @@ function readKey(filePath, dotted) {
 // called, is a property of the machine rather than of the repo.
 const isUserOwned = dottedKey.startsWith('multi_model_review.per_reviewer.');
 
-// Sending this machine's code to an external CLI is opt-in at every layer:
-// `false` anywhere wins, so a repo cannot switch it on for a user who has
-// switched it off.
-const isRestrictive =
-  dottedKey === 'multi_model_review.enabled' ||
-  (dottedKey.startsWith('multi_model_review.') && dottedKey.endsWith('.enabled'));
-
 const order = isUserOwned
   ? [userConfig, localConfig, projectConfig, legacyConfig, defaultsFile]
   : [localConfig, projectConfig, legacyConfig, userConfig, defaultsFile];
-
-if (isRestrictive) {
-  // Only layers a human wrote vote here. The plugin defaults ship
-  // `enabled: false`, so including them would pin the key off forever.
-  for (const file of order.filter((f) => f !== defaultsFile)) {
-    const r = readKey(file, dottedKey);
-    if (r.status === 'found' && r.value.trim() === 'false') {
-      process.stdout.write('false\n');
-      process.exit(0);
-    }
-  }
-}
 
 for (const file of order) {
   const result = readKey(file, dottedKey);
@@ -324,29 +477,10 @@ case "$DOTTED_KEY" in
   multi_model_review.per_reviewer.*) IS_USER_OWNED=1 ;;
 esac
 
-IS_RESTRICTIVE=0
-case "$DOTTED_KEY" in
-  multi_model_review.enabled) IS_RESTRICTIVE=1 ;;
-  multi_model_review.*.enabled) IS_RESTRICTIVE=1 ;;
-esac
-
 if [ "$IS_USER_OWNED" -eq 1 ]; then
   set -- "$USER_CONFIG" "$LOCAL_CONFIG" "$PROJECT_CONFIG" "$LEGACY_CONFIG" "$DEFAULTS_FILE"
 else
   set -- "$LOCAL_CONFIG" "$PROJECT_CONFIG" "$LEGACY_CONFIG" "$USER_CONFIG" "$DEFAULTS_FILE"
-fi
-
-if [ "$IS_RESTRICTIVE" -eq 1 ]; then
-  # Only layers a human wrote vote here. The plugin defaults ship
-  # `enabled: false`, so including them would pin the key off forever.
-  for cfg_file in "$@"; do
-    [ "$cfg_file" = "$DEFAULTS_FILE" ] && continue
-    read_key "$cfg_file" "$DOTTED_KEY"
-    if [ "$RK_STATUS" = "found" ] && [ "$RK_VALUE" = "false" ]; then
-      printf 'false\n'
-      exit 0
-    fi
-  done
 fi
 
 for cfg_file in "$@"; do

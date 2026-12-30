@@ -67,6 +67,7 @@ Every standing pool writes its configuration at spawn time to `~/.claude/teams/s
   "standing": true,
   "reviewers": ["code-reviewer", "security-reviewer"],
   "multi_model": false,
+  "multi_model_flag": false,
   "ttl_minutes": 60,
   "spawn_timestamp": "2026-04-25T14:32:11Z",
   "host_pid": 12345,
@@ -84,6 +85,7 @@ Every standing pool writes its configuration at spawn time to `~/.claude/teams/s
 | `standing` | boolean | Yes | Always `true` for standing pools. Presence of this field (with value `true`) is what distinguishes a standing pool from a per-invocation team in storage. |
 | `reviewers` | string[] | Yes | Ordered list of Synthex reviewer agent names (e.g., `code-reviewer`, `security-reviewer`). Fixed at spawn time; changing the roster requires stop + recreate. |
 | `multi_model` | boolean | Yes | Whether the multi-model orchestrator (Feature A) is enabled on this pool. Defaults to `standing_pools.default_multi_model` at spawn; immutable after spawn. |
+| `multi_model_flag` | boolean | No | `true` only when `--multi-model` was typed at spawn. Without it, a multi-model pool is not used while multi-model review is switched off in any settings file. Missing means `false`. |
 | `ttl_minutes` | integer | Yes | Idle-time threshold (minutes) after which this pool is eligible for lazy TTL cleanup. `0` means no TTL (pool only terminates on manual stop or host-level event). Non-negative integer. |
 | `spawn_timestamp` | string | Yes | ISO-8601 UTC timestamp at which `/synthex:start-review-team` completed the spawn. Set once at spawn; never updated. |
 | `host_pid` | integer | Yes | PID of the Claude Code host process that spawned the pool. Used by stale-pool detection (FR-MMT22) to check whether the host process is still alive. |

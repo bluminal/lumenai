@@ -30,6 +30,8 @@ Sandbox flags are N/A (FR-MR26) — `llm` is stateless: it reads the prompt, cal
 
 ## Behavior (FR-MR8 Responsibilities 1–8)
 
+**Off switch:** first do that check in adapter-common.md. If off, contact nothing.
+
 ### 1. CLI Presence Check
 
 Run `which llm`. Missing → `validate-findings --error cli_missing --message "pip install llm"`.
