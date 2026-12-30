@@ -100,7 +100,7 @@ This context is critical — it lets you answer reviewer questions without bothe
 
 ### 3.5. Ingest New Sources
 
-**Skip this step entirely when there is nothing to ingest**: no `--from` was supplied and the PRD's Source Map holds no row whose `Contributed` cell reads `pending`. That is the ordinary refinement run, and it must behave exactly as it did before this step existed.
+**Skip this step entirely when there is nothing to ingest**: no `--from` was supplied and the PRD's Source Map holds no row whose `Contributed` cell reads `pending`. That is the ordinary refinement run, and it must behave exactly as it did before this step existed. Do not open the amendment procedure on such a run, not even batched with your other reads: it costs tokens and changes nothing.
 
 Otherwise Read `${CLAUDE_PLUGIN_ROOT}/docs/prd-amendment.md` and follow it before the review loop, so reviewers see the amended document. On other hosts, resolve the installed plugin root from `.synthex/state.json`'s `plugin_root` field and read the same file relative to it.
 

@@ -68,6 +68,8 @@ describe('PRD amendment', () => {
       // An ordinary refinement run must behave exactly as it did before.
       const step = section(refine, '### 3.5. Ingest New Sources');
       expect(step).toMatch(/\*\*Skip this step entirely when there is nothing to ingest\*\*/);
+      // Live run: the session batch-read the procedure on an ordinary run anyway.
+      expect(step).toMatch(/Do not open the amendment procedure on such a run, not even batched with your other reads/);
       expect(step).toMatch(/must behave exactly as it did before this step existed/);
     });
 
