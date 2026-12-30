@@ -219,7 +219,7 @@ code_review:
 
   # FR-HM16 workflow review engine (Claude Code only, opt-in). "workflow"
   # only takes effect when a Workflow tool is also in the caller's tool
-  # list (capability-ladder level 2, docs/standing-pool-routing.md); every
+  # list (capability-ladder level 2, docs/capability-ladder.md); every
   # other host, and any host missing the tool, keeps running the prose
   # path below. Options: prose | workflow.
   engine: prose
@@ -275,7 +275,7 @@ code_review:
   # `verification` above (which only ever gates the prose-path agents'
   # step and is never read by the engine script). Only takes effect when
   # `engine: workflow` is also selected AND a Workflow tool is present
-  # (docs/standing-pool-routing.md capability-ladder level 2); a no-op
+  # (docs/capability-ladder.md capability-ladder level 2); a no-op
   # everywhere else. When `on`: every CRITICAL/HIGH finding surviving the
   # engine's dedupe gets 3 independent Sonnet 5 refuters (`effort: low`,
   # per Task 7) in `parallel()` — cost is 3x the CRITICAL/HIGH finding
