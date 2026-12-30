@@ -1244,8 +1244,8 @@ What it cannot show:
 
 Conclusion: nothing moves to Sonnet on this evidence. It is enough to justify
 a proper comparison (three runs per side on two PRDs, no visible cap), and it
-makes Sonnet at high a reasonable candidate for the `economy` profile, which
-is otherwise empty.
+was the basis for the owner's decision to make Sonnet at high the `economy`
+profile for these two agents: an opt-in cheaper tier, not a proven equal.
 
 ### What changed, what did not
 
@@ -1259,8 +1259,9 @@ is otherwise empty.
   Sonnet at xhigh to Opus at high. The security move is an owner decision:
   Opus high matched Sonnet high on the existing security cases at twice the
   cost, and those cases are saturated too.
-- **`economy`:** empty. Its only delta was medium effort for the two Opus
-  agents, which is now the default, so it currently saves nothing over
-  `balanced`.
-- **Unchanged:** the models. `product-manager`, `architect` and the five Opus
+- **`economy` (owner decision, opt-in, not proven equal):**
+  `product-manager` and `architect` on Sonnet at high. Support: Sonnet
+  matched Opus on the case sweep, which is too easy to rank them, and on one
+  real-project run per side, where it cost 25% less end to end.
+- **Unchanged:** the default models. `product-manager`, `architect` and the five Opus
   commands stay on Opus.

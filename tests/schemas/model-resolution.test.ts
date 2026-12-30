@@ -168,9 +168,12 @@ describe('Task 31 (D29): profiles.economy/profiles.premium deltas', () => {
     expect(cfg.models.agents).toEqual({});
   });
 
-  it('profiles.economy is empty: nothing cheaper than balanced has evidence yet (ADR-001 amendment 2026-12-30)', async () => {
+  it('economy puts product-manager and architect on sonnet at effort: high (ADR-001 amendment 2026-12-30)', async () => {
     const cfg = await loadDefaultsYaml();
-    expect(cfg.models.profiles.economy).toEqual({});
+    expect(cfg.models.profiles.economy).toEqual({
+      'product-manager': { model: 'sonnet', effort: 'high' },
+      architect: { model: 'sonnet', effort: 'high' },
+    });
   });
 
   it('profiles.premium names product-manager, architect and security-reviewer', async () => {
