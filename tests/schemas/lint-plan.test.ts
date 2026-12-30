@@ -502,6 +502,55 @@ describe('lint-plan.mjs — Target State by Milestone (reconciliation decision #
     expect(lintText(text).findings.some((f) => f.severity === 'HIGH' && f.title.includes('not a mermaid diagram'))).toBe(true);
   });
 
+  const titles = (text: string) =>
+    lintText(text)
+      .findings.filter((f) => f.location.includes('Target State'))
+      .map((f) => f.title);
+
+  it.each([
+    ['subroutine', '  A --> G[["Gateway (M1.1)"]]'],
+    ['slanted', '  A --> G[/"Gateway (M1.1)"/]'],
+    ['cylinder', '  A --> G[("Postgres (M1.1)")]'],
+    ['plain cylinder', '  A --> G[(Postgres)]'],
+    ['round', '  A --> G("Gateway (M1.1)")'],
+    ['a word containing "done"', '  A --> G["Gateway (M1.1, abandoned carts)"]'],
+  ])('[T] accepts a valid label: %s', (_name, body) => {
+    expect(titles(withDiagram(body))).toEqual([]);
+  });
+
+  it.each([
+    ['cylinder', '  A --> G[(Postgres (M1.1))]'],
+    ['round', '  A --> G(Gateway (M1.1))'],
+    ['diamond', '  A --> G{Gate (M1.1)}'],
+  ])('[T] flags unquoted parentheses in every node shape: %s', (_name, body) => {
+    expect(titles(withDiagram(body))).toEqual(['Unquoted parentheses in a mermaid node label']);
+  });
+
+  it('[T] checks every milestone in a label that names several', () => {
+    expect(titles(withDiagram('  A --> G["Gateway (M1.1, M9.9)"]'))).toEqual([
+      'Diagram labels milestone 9.9, which this plan does not contain',
+    ]);
+  });
+
+  it('[T] flags an unclosed mermaid fence', () => {
+    const text = withDiagram('  A --> B').replace('  A --> B\n```\n', '  A --> B\n');
+    expect(titles(text)).toEqual(['Target State by Milestone is not a mermaid diagram']);
+  });
+
+  it('[T] reads labels from the diagram, not from prose in the section', () => {
+    const text = withDiagram('  A --> B').replace('## Decisions', 'The gateway was (M9.9) before re-phasing.\n\n## Decisions');
+    expect(titles(text)).toEqual([]);
+  });
+
+  it('[T] only treats the `##` section as the diagram, not a milestone named after it', () => {
+    const text = withPlan('**Parallelizable:** None.\n**Milestone Value:** Ships it.').replace(
+      /^### Milestone 1\.1:.*$/m,
+      '### Milestone 1.1: Add the Target State by Milestone diagram',
+    );
+    expect(text).toContain('### Milestone 1.1: Add the Target State');
+    expect(titles(text)).not.toContain('Target State by Milestone is not a mermaid diagram');
+  });
+
   it('[T] gives the same findings for Windows line endings', () => {
     for (const body of ['  A --> G["Gateway (M1.1)"]', '  A --> G[Gateway (M1.1)]']) {
       const text = withDiagram(body);

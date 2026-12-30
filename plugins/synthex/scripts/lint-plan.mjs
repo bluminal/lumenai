@@ -298,29 +298,33 @@ function lintPlan(text) {
   // ── Target State by Milestone diagram (reconciliation decision #15) ────
 
   {
-    const tsbm = headings.find((h) => h.title.toLowerCase().includes('target state by milestone'));
+    const tsbm = headings.find((h) => h.level === 2 && /^(?:\d+\.\s*)?target state by milestone\b/i.test(h.title));
     if (tsbm) {
       const next = headings.find((h) => h.lineIndex > tsbm.lineIndex && h.level <= tsbm.level);
       const body = lines.slice(tsbm.lineIndex + 1, next ? next.lineIndex : lines.length).join('\n');
       const loc = `Target State by Milestone (line ${tsbm.lineIndex + 1})`;
       const rulePrefix = 'Document-Level: `## Target State by Milestone`';
 
-      if (!/```mermaid/.test(body)) {
+      // Closed blocks only: an unclosed fence swallows the rest of the plan.
+      // The label checks read the diagram, not the prose around it.
+      const diagram = [...body.matchAll(/^ {0,3}```mermaid[ \t]*\n([\s\S]*?)\n[ \t]*```[ \t]*$/gm)].map((m) => m[1]).join('\n');
+
+      if (!diagram) {
         findings.push(
           makeFinding(
             'HIGH',
             'Target State by Milestone is not a mermaid diagram',
             loc,
             `${rulePrefix} is a fenced \`\`\`mermaid block`,
-            'The section contains no fenced mermaid block, so it renders as literal text.',
-            'Tag the diagram fence as ```mermaid.',
+            'The section contains no closed, fenced mermaid block, so it does not render as a diagram.',
+            'Tag the diagram fence as ```mermaid and close it with ```.',
           ),
         );
       }
 
       // Attribution only. Status already lives in the task tables; a second
       // copy is a second thing to update and a second thing to be wrong.
-      const progress = body.match(/\((M[\d.]+)[^)]*(?:\u2705|\u2714|done|complete|shipped|in progress|\d+%)[^)]*\)/i);
+      const progress = diagram.match(/\((M[\d.]+)[^)]*(?:\u2705|\u2714|\b(?:done|(?:in)?completed?|shipped|in progress)\b|\d+%)[^)]*\)/i);
       if (progress) {
         findings.push(
           makeFinding(
@@ -340,15 +344,17 @@ function lintPlan(text) {
         milestoneHeadings.map((h) => (h.title.match(/^Milestone\s+(\d+\.\d+)/i) ?? [])[1]).filter(Boolean),
       );
       if (planMilestones.size > 0) {
-        for (const m of body.matchAll(/\(M(\d+\.\d+)\)/g)) {
-          if (!planMilestones.has(m[1])) {
+        // A label may name several milestones: `Gateway (M1.1, M1.2)`.
+        const labelled = [...diagram.matchAll(/\(M\d+\.\d+[^)]*\)/g)].flatMap((m) => [...m[0].matchAll(/\bM(\d+\.\d+)/g)]);
+        for (const id of new Set(labelled.map((m) => m[1]))) {
+          if (!planMilestones.has(id)) {
             findings.push(
               makeFinding(
                 'HIGH',
-                `Diagram labels milestone ${m[1]}, which this plan does not contain`,
+                `Diagram labels milestone ${id}, which this plan does not contain`,
                 loc,
                 `${rulePrefix} labels name a milestone that exists in the plan`,
-                `The diagram references M${m[1]}; the plan defines ${[...planMilestones].map((x) => `M${x}`).join(', ') || 'none'}.`,
+                `The diagram references M${id}; the plan defines ${[...planMilestones].map((x) => `M${x}`).join(', ') || 'none'}.`,
                 'Update the labels to match the current phasing, in the same edit that changed it.',
               ),
             );
@@ -356,21 +362,21 @@ function lintPlan(text) {
         }
       }
 
-      for (const block of body.matchAll(/```mermaid\n([\s\S]*?)```/g)) {
-        for (const label of block[1].matchAll(/\[([^\]]*)\]/g)) {
-          const inner = label[1];
-          if (inner.includes('(') && !inner.startsWith('(') && !inner.startsWith('"')) {
-            findings.push(
-              makeFinding(
-                'HIGH',
-                'Unquoted parentheses in a mermaid node label',
-                loc,
-                `${rulePrefix} node labels containing parentheses are quoted`,
-                `\`${label[0]}\` — mermaid rejects unquoted parentheses and renders nothing at all.`,
-                `Quote the label: ["${inner}"]`,
-              ),
-            );
-          }
+      // Any node shape: an opening bracket, label text, then a second `(`.
+      // `id[(text)]` (cylinder) has no text before its `(`, so it is fine.
+      // shortcut: node labels only, extend if edge labels or subgraph titles start carrying milestones
+      for (const line of diagram.split('\n')) {
+        if (/[[({][^[\](){}]+\(/.test(line.replace(/"[^"]*"/g, '""'))) {
+          findings.push(
+            makeFinding(
+              'HIGH',
+              'Unquoted parentheses in a mermaid node label',
+              loc,
+              `${rulePrefix} node labels containing parentheses are quoted`,
+              `\`${line.trim()}\` — mermaid rejects unquoted parentheses and renders nothing at all.`,
+              'Put the label text in double quotes, e.g. ["Gateway (M1.1)"] or [("Postgres (M1.1)")].',
+            ),
+          );
         }
       }
     }
