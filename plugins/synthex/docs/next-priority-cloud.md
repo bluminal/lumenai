@@ -48,3 +48,5 @@ git merge --ff-only FETCH_HEAD
 ```
 
 If the worker reported a PR URL instead of a push-only branch, fetch that PR's head ref equivalently. Do not invent standing-pool inbox paths for cloud completion (FR-CA7).
+
+After the batch's last merge, follow "Test the merged result" in `next-priority.md`: each cloud worker tested only its own branch.
