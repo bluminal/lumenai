@@ -64,8 +64,8 @@ describe('Task 31 (FR-HM15, D29): Model Resolution paragraph', () => {
     expect(idxFrontmatter).toBeGreaterThan(idxProfile);
   });
 
-  it('states overrides are applied via the Agent tool per-call model override on Claude Code, advisory elsewhere', () => {
-    expect(CANONICAL_PARAGRAPH).toMatch(/Agent tool's per-call `model` override/);
+  it('states overrides are applied via the Agent tool per-call model and effort parameters on Claude Code, advisory elsewhere', () => {
+    expect(CANONICAL_PARAGRAPH).toMatch(/Agent tool's per-call `model` and `effort` parameters/);
     expect(CANONICAL_PARAGRAPH).toMatch(/advisory only/);
   });
 
@@ -139,7 +139,11 @@ describe('Task 31 (FR-HM15, D29): Model Resolution paragraph', () => {
 
   it('write-implementation-plan.md stays at or under its 26,112-byte D17 budget (Task 14)', () => {
     const content = readFileSync(join(COMMANDS_DIR, 'write-implementation-plan.md'), 'utf-8');
-    expect(Buffer.byteLength(content, 'utf-8')).toBeLessThanOrEqual(26_496);
+    // Raised from 26,112 to 26,496 by Task 59 (FR-HM19) for the
+    // loop-engine gate, then to 26,880 for the Target State by Milestone
+    // section: one Step 5 bullet plus the diagram in the Output template.
+    // The rules behind it live in product-manager.md, not here.
+    expect(Buffer.byteLength(content, 'utf-8')).toBeLessThanOrEqual(26_880);
   });
 
   describe.each([...INLINE_COMMANDS, ...GATED_COMMANDS])('%s has a --profile Parameters row', (file) => {
@@ -168,18 +172,28 @@ describe('Task 31 (D29): profiles.economy/profiles.premium deltas', () => {
     expect(cfg.models.agents).toEqual({});
   });
 
-  it('profiles.economy only names product-manager and architect', async () => {
+  it('economy puts product-manager and architect on sonnet at effort: high (ADR-001 amendment 2026-12-30)', async () => {
     const cfg = await loadDefaultsYaml();
-    expect(Object.keys(cfg.models.profiles.economy).sort()).toEqual(['architect', 'product-manager']);
+    expect(cfg.models.profiles.economy).toEqual({
+      'product-manager': { model: 'sonnet', effort: 'high' },
+      architect: { model: 'sonnet', effort: 'high' },
+    });
   });
 
-  it('profiles.premium names product-manager, architect, and security-reviewer', async () => {
+  it('profiles.premium names product-manager, architect and security-reviewer', async () => {
     const cfg = await loadDefaultsYaml();
-    expect(Object.keys(cfg.models.profiles.premium).sort()).toEqual([
-      'architect',
-      'product-manager',
-      'security-reviewer',
-    ]);
+    expect(Object.keys(cfg.models.profiles.premium).sort()).toEqual(['architect', 'product-manager', 'security-reviewer']);
+  });
+
+  it('no profile delta merely repeats the agent frontmatter (a delta must change something)', async () => {
+    const cfg = await loadDefaultsYaml();
+    for (const profile of ['economy', 'premium']) {
+      for (const [name, delta] of Object.entries(cfg.models.profiles[profile]) as Array<[string, { model: string; effort?: string }]>) {
+        const fm = readFileSync(join(AGENTS_DIR, `${name}.md`), 'utf-8').split('---')[1];
+        const same = fm.includes(`model: ${delta.model}\n`) && fm.includes(`effort: ${delta.effort}\n`);
+        expect(same, `${profile}.${name} equals its frontmatter`).toBe(false);
+      }
+    }
   });
 
   it('every agent named in profiles.economy/profiles.premium exists under plugins/synthex/agents/', async () => {
@@ -204,17 +218,11 @@ describe('Task 31 (D29): profiles.economy/profiles.premium deltas', () => {
     }
   });
 
-  it('economy keeps product-manager/architect on opus at effort: medium', async () => {
+  it('premium puts product-manager, architect and security-reviewer on opus at effort: high', async () => {
     const cfg = await loadDefaultsYaml();
-    expect(cfg.models.profiles.economy['product-manager']).toEqual({ model: 'opus', effort: 'medium' });
-    expect(cfg.models.profiles.economy['architect']).toEqual({ model: 'opus', effort: 'medium' });
-  });
-
-  it('premium moves product-manager/architect to fable at effort: xhigh, security-reviewer to sonnet xhigh', async () => {
-    const cfg = await loadDefaultsYaml();
-    expect(cfg.models.profiles.premium['product-manager']).toEqual({ model: 'fable', effort: 'xhigh' });
-    expect(cfg.models.profiles.premium['architect']).toEqual({ model: 'fable', effort: 'xhigh' });
-    expect(cfg.models.profiles.premium['security-reviewer']).toEqual({ model: 'sonnet', effort: 'xhigh' });
+    for (const name of ['product-manager', 'architect', 'security-reviewer']) {
+      expect(cfg.models.profiles.premium[name]).toEqual({ model: 'opus', effort: 'high' });
+    }
   });
 
   it('the advisory hosts.<harness>.models map exists for opencode, gemini, and codex', async () => {
@@ -229,6 +237,11 @@ describe('Task 31 (D29): profiles.economy/profiles.premium deltas', () => {
     for (const value of Object.values(cfg.models.hosts.opencode.models) as string[]) {
       expect(value).toMatch(/^anthropic\//);
     }
+  });
+
+  it('opencode economy model is the real Haiku id', async () => {
+    const cfg = await loadDefaultsYaml();
+    expect(cfg.models.hosts.opencode.models.economy).toBe('anthropic/claude-haiku-5-5');
   });
 
   it('gemini host models are restricted to flash|pro|inherit', async () => {

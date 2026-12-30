@@ -153,7 +153,7 @@ When dependency changes are present (e.g., `package.json`, `requirements.txt`, `
 | CRITICAL (P0) | Remote code execution, SQL injection, authentication bypass, privilege escalation, exposed secrets/credentials in code, mass data exposure, SSRF to internal services | **FAIL** |
 | HIGH (P1) | Stored XSS, SSRF, broken authentication flows, missing authorization checks, unencrypted sensitive data in transit, IDOR, deserialization vulnerabilities | **FAIL** |
 | MEDIUM (P2) | CSRF, security misconfigurations, weak cryptography (MD5/SHA1 for passwords), information disclosure, insufficient logging, reflected XSS | **WARN** |
-| LOW (P3) | Missing security headers, verbose error messages in non-production, outdated non-critical dependencies, minor information leakage, missing `rel="noopener"` | **WARN** |
+| LOW (P3) | Missing security headers, verbose error messages in non-production, outdated non-critical dependencies, minor information leakage, missing `rel="noopener"` | **PASS** |
 
 ### Verdict Determination
 

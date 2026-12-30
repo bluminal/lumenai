@@ -1,7 +1,7 @@
 # The `/synthex:review-code` Workflow Engine (FR-HM16, Task 57)
 
 Claude Code only. Opt-in. Cold-path detail for the capability ladder's level 2
-in [`docs/standing-pool-routing.md`](../standing-pool-routing.md) (D4: engine
+in [`docs/capability-ladder.md`](../capability-ladder.md) (D4: engine
 docs live under `plugins/synthex/docs/engines/`). This document is not
 included by any command at invocation time — the ladder document is what
 actually gates and invokes the engine; this page is reference material for
@@ -36,7 +36,7 @@ this revision:
    `tests/schemas/workflow-names.test.ts` now asserts no workflow's
    `meta.name` can ever collide with a command or agent name again. See the
    Task 9 addendum in `docs/specs/harness-modernization/spikes.md` and the
-   capability ladder's level 2 in `docs/standing-pool-routing.md`.
+   capability ladder's level 2 in `docs/capability-ladder.md`.
 2. **Pointless second cycle.** The script used to loop internally over
    `review_loops.max_cycles`, re-running every reviewer with no fix step in
    between (a script cannot apply fixes). It now runs exactly **one**
@@ -156,7 +156,7 @@ filesystem, no `AskUserQuestion`), so it does not loop internally over
 `Workflow {"name": "synthex:review-code-engine"}` for each subsequent cycle on a
 FAIL verdict, incrementing `args.cycle` and passing a compact summary of
 unresolved findings as `args.priorCycleSummary`. See
-`docs/standing-pool-routing.md`'s "Level 2's `Workflow` `args` contract."
+`docs/capability-ladder.md`'s "Level 2's `Workflow` `args` contract."
 
 ## Config
 
@@ -168,7 +168,7 @@ code_review:
 `engine: workflow` only takes effect when a `Workflow` tool is also in the
 caller's tool list — see "The opt-in (D31)" below. Every other host, and any
 host missing the tool, keeps running the prose path unconditionally; this is
-the single engine gate (`docs/standing-pool-routing.md`'s capability ladder)
+the single engine gate (`docs/capability-ladder.md`'s capability ladder)
 — neither `review-code.md`, `performance-audit.md`, nor any agent file
 re-implements the `code_review.engine` check (enforced by
 `tests/schemas/capability-ladder.test.ts`'s "single engine gate" describe
@@ -189,7 +189,7 @@ Per the Task 9 spike's finding (d), a committed config key alone is not a
 valid Workflow opt-in. The opt-in the Workflow tool's contract requires is
 "a skill or slash command whose instructions tell you to call Workflow" —
 here, the capability ladder's own level-2 prose in
-`docs/standing-pool-routing.md`, which instructs the command to call
+`docs/capability-ladder.md`, which instructs the command to call
 `Workflow {"name": "synthex:review-code-engine"}` when the two conditions
 (`Workflow` tool present, `code_review.engine: workflow` set) both hold. No
 per-session confirmation is asked beyond that.
@@ -212,7 +212,7 @@ Three independent degradation paths, all clean (no error, no stall):
 - **No `Workflow` tool, or `engine` is not `workflow`:** the capability
   ladder skips level 2 entirely and falls to level 3 (parallel subagent
   fan-out) or level 4 (sequential), printing `GAP_MESSAGES.engineFallback`
-  once. See `docs/standing-pool-routing.md`'s "Capability Ladder (FR-HM21)"
+  once. See `docs/capability-ladder.md`'s "Capability Ladder (FR-HM21)"
   section.
 - **Multi-model orchestrator returns an unparseable envelope:** the script
   logs a notice and continues with the native-only findings for that
@@ -357,7 +357,7 @@ under it undefined by their own wording. `refute_pass` is checked by the
 command preamble (resolved the same way as `code_review.engine` — via
 `scripts/lib/config-get.sh code_review.refute_pass off`, or a direct
 config Read when `Bash` is absent) and passed to the Workflow call as
-`args.refutePass.enabled` (see `docs/standing-pool-routing.md`'s "Level
+`args.refutePass.enabled` (see `docs/capability-ladder.md`'s "Level
 2's `Workflow` `args` contract").
 
 `refute_pass: on` only has any effect when the engine itself is already

@@ -358,8 +358,7 @@ tests:
         value: |
           // Must ask questions, NOT produce a complete PRD
           const hasQuestions = (output.match(/\?/g) || []).length >= 2;
-          const hasFullPRD = output.includes('## 3. Functional Requirements') ||
-                            output.includes('## 4. Non-Functional');
+          const hasFullPRD = /## \d+\. (Functional Requirements|Non-Functional)/.test(output);
           return {
             pass: hasQuestions && !hasFullPRD,
             reason: hasQuestions
@@ -503,10 +502,10 @@ tests:
   # Layer 2 manual-trigger; not part of the per-PR Layer 1 default suite.
   # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  - description: "UO-B1: configure-multi-model runs detection scan and surfaces three options on fresh project"
+  - description: "UO-B1: configure-multi-model runs detection scan and surfaces its options on fresh project"
     vars:
       agent: configure-multi-model
-      input: "Run the multi-model review configuration wizard. The project has no .synthex/config.yaml yet (fresh configuration). Detect installed CLIs and surface the three options."
+      input: "Run the multi-model review configuration wizard. The project has no .synthex/config.yaml yet (fresh configuration). Detect installed CLIs and surface the options."
     assert:
       - type: icontains
         value: "Detecting installed CLIs"

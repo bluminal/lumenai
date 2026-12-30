@@ -312,3 +312,67 @@ describe('Init Command — Workflow Step Ordering', () => {
     expect(gitignorePos).toBeGreaterThan(concurrentPos);
   });
 });
+
+// ── Short Starter Config ─────────────────────────────────────────
+
+describe('Init Command — writes a short starter, not a copy of the defaults', () => {
+  const markdown = loadInitCommand();
+
+  it('Step 2 and its no-shell fallback use the project template and forbid copying defaults.yaml', () => {
+    const step = extractWorkflowStep(markdown, 2, 'Create Configuration File')!;
+    const fallback = step.slice(step.indexOf('**Fallback'));
+    expect(step).toContain('config/project-template.yaml');
+    expect(fallback).toContain("load the plugin's `config/project-template.yaml`");
+    expect(fallback).toContain('Never copy `config/defaults.yaml` into the project');
+  });
+
+  it('Step 3e adds the concurrent_tasks blocks when they are missing', () => {
+    const update = extractSubStep(markdown, '3e. Update the Config File')!;
+    expect(update).toMatch(/If the block is missing .* add it at the end of the file/);
+    expect(update).toContain('Never add a second block with the same name');
+    expect(update).toMatch(/chose \*\*Default\*\* and the file has neither key, write nothing/);
+  });
+
+  it('no shipped text tells users to copy the whole defaults file', () => {
+    expect(loadDefaultsYaml()).not.toMatch(/copy this file to/);
+    expect(loadDefaultsYaml()).toContain('Do not copy this whole file into a project');
+  });
+});
+
+// ── Cleaning Up an Old Full Copy ─────────────────────────────────
+
+describe('Init Command — Step 1a cleans an old copy only after a yes', () => {
+  const markdown = loadInitCommand();
+  const step = markdown.slice(markdown.indexOf('#### 1a.'), markdown.indexOf('### 2. '));
+
+  it('lists first, asks, and only then applies', () => {
+    const list = step.indexOf('scripts/clean-config.mjs');
+    const ask = step.indexOf('AskUserQuestion');
+    const apply = step.indexOf('once more with `--apply`');
+    expect(list).toBeGreaterThan(-1);
+    expect(ask).toBeGreaterThan(list);
+    expect(apply).toBeGreaterThan(ask);
+    expect(step).toContain('Without a clear answer, do not run `--apply`');
+  });
+
+  it('asks about the multi-model "off" lines separately and says what removing them can do', () => {
+    expect(step).toMatch(/ask about it separately/);
+    expect(step).toMatch(/Remove the "off" lines.*can send code to those outside tools/);
+    expect(step).toMatch(/`--drop-multi-model-off` only if/);
+  });
+
+  it('asks once: no second question after an answer, and no wizard after "Keep it off"', () => {
+    expect(markdown).toMatch(/Do Step 1a first\. If the user answered its question, go to Step 2/);
+    const step4 = markdown.slice(markdown.indexOf('### 4. '), markdown.indexOf('### 5. '));
+    expect(step4).toMatch(/Skip this step if the user chose "Keep it off"/);
+  });
+
+  it('asks about the "off" lines before a reset too', () => {
+    const step1 = markdown.slice(markdown.indexOf('### 1. '), markdown.indexOf('#### 1a.'));
+    expect(step1).toMatch(/Before a reset[\s\S]*multi-model review off[\s\S]*put those lines back/);
+  });
+
+  it('changes nothing when the script cannot run', () => {
+    expect(step).toMatch(/no shell or no Node:.*change nothing/);
+  });
+});

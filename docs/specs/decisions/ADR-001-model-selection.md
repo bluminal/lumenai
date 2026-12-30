@@ -101,6 +101,28 @@ For future additions and revisions, apply these heuristics in order:
 - **Frontmatter is now non-empty for every agent and command.** Previously these files had no frontmatter. Future additions must include a `model:` field, which is a small authoring cost but also an intentional forcing function.
 - **No change to test infrastructure.** Layer 1 schema tests validate output structure and are model-agnostic. Layer 2 and 3 tests (behavioral and semantic) invoke agents as configured; if model choice changes an agent's behavior, those tests will surface it.
 
+### Amendment (2026-12-30): tier sweep, `premium` profile, and how overrides apply
+
+The tables above record the April 2026 decision. Frontmatter has moved since (FR-HM14, `docs/testing.md` "Task 30"): `sre-agent` and `ux-researcher` are on Sonnet at `effort: high`, `code-reviewer` is on Sonnet at `effort: medium`, and `product-manager` and `architect` carried `effort: high` until this amendment. Profiles (`models.profile`, FR-HM15) layer `economy` and `premium` deltas over that frontmatter.
+
+In December 2026 every remaining Opus or Fable user was tested against cheaper tiers on the Claude 5.6 roster (Opus 5.6 $4/$20, Sonnet 5.6 $2/$10, Fable 5.2 $8/$40 per million tokens in/out): `product-manager` and `architect` on Opus high, Opus medium and Sonnet high; `architect` on Fable high; `security-reviewer` on Opus high and Sonnet high; and the Opus command drivers on isolated judgment steps at Opus medium and Sonnet medium. Method, cases and numbers are in `docs/testing.md`, "Tier sweep".
+
+**What the evidence shows.** Every tier found every planted issue (architect 99/99, product-manager 120/120, drivers 66/66 on each compared tier). Under the project's D28 rule that means the cases are too easy to rank the tiers, not that the tiers are equal: three rounds of harder cases did not separate them, and even Haiku 5.5 came close. Planted-issue tests on one self-contained document do not measure what Heuristics 1 and 7 are about, which is long interactive synthesis and multi-cycle revision.
+
+**Decisions.**
+
+1. **`product-manager` and `architect` run on Opus at `effort: medium`** (was `high`), and **`write-adr` at `effort: high`** (was `xhigh`). This is the owner's decision, made on the saturated results above plus Anthropic's guidance to start Opus 5.6 at medium. It is a judgment, not a proven equivalence. The models do not change: these two agents and `next-priority`, `refine-requirements`, `write-implementation-plan`, `write-rfc` and `write-adr` stay on Opus, so Heuristics 1 and 7 are neither confirmed nor refuted. Measured cost per single review if they are revisited: Sonnet high is 46% to 54% cheaper than Opus high for these two agents, Opus medium 13% to 18% cheaper, and Sonnet medium half the price of Opus medium for the drivers.
+2. **`premium` no longer uses Fable.** Fable 5.2 at high found 77/78 against Opus 5.6 at high's 78/78 on the same architect cases, at 2.9 times the cost and 1.9 times the latency. `premium` lists `product-manager` and `architect` at Opus high, the setting they had before decision 1.
+3. **`premium` moves `security-reviewer` to Opus at `effort: high`** (was Sonnet at `xhigh`). This follows Heuristic 6 (security deserves upgrades) and is the owner's decision, not a test result: Opus high and Sonnet high both found 24/24 on the existing security cases, which are saturated too, and Opus costs twice as much per review.
+4. **Profile effort is applied, and the instructions now say so.** On Claude Code 2.1.358 the Agent tool takes `effort` as well as `model`; a live run showed a profile's `effort: medium` reaching the architect, whose frontmatter says `high`. The Model Resolution paragraph named only `model` and now names both.
+5. **Command frontmatter `model:` and `effort:` are honoured** on Claude Code 2.1.358, headless included. The earlier caveat (one 2.1.281 run ignored `model: haiku`) no longer holds, so a command's `model:` is a real cost lever.
+
+6. **`economy` puts `product-manager` and `architect` on Sonnet at `effort: high`.** Owner's decision. It is an opt-in cheaper tier, not a proven equal: Sonnet matched Opus on the case sweep (too easy to rank them) and on one real-project run per side, where it cost 25% less end to end.
+
+**Real-project check.** One run per side of `write-implementation-plan` on the Synthex+ PRD, Opus medium against Sonnet high for the two agents (`docs/testing.md`, "Real-project check"). Sonnet finished in the same two full review cycles, matched Opus on a hindsight list drawn from the later history (9 yes and 2 partial of 12, against 8 and 3), raised architect findings that a blind judge rated as sound (8 of 9 serious, against 6 of 6), and cost 25% less end to end ($4.17 against $5.56). Blind judges slightly preferred the Opus plan in three of four votes. One run per side, with a cost cap that visibly shortened the Opus run, cannot separate the two. No default moves to Sonnet on this; it supports Sonnet as the opt-in `economy` tier (decision 6) and justifies a repeated comparison.
+
+**Open.** Whether Sonnet at high should become the default for `product-manager` and `architect` (a repeated comparison is planned), and whether the Opus command drivers can move to Sonnet (not tested end to end).
+
 ## Alternatives Considered
 
 | Alternative | Pros | Cons | Why Not |

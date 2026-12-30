@@ -113,6 +113,7 @@ function baseEnvelope(overrides: Record<string, unknown> = {}) {
       ],
       aggregator_resolution: { name: 'codex-review-prompter', source: 'configured' },
       consolidation_trace: {
+        stage3_embedding_source: 'skipped',
         stage4_calls_dispatched: 1,
         stage4_calls_skipped: 0,
         judge_mode_indicator: 'external-packaged',
@@ -171,6 +172,11 @@ describe('write-audit.mjs — happy path (Task 42)', () => {
     expect(markdown).toMatch(/### External reviewers/);
     expect(markdown).toContain('usage: not_reported');
     expect(markdown).toContain('input_tokens: 4800, output_tokens: 360');
+  });
+
+  it('Section 6 says when Stage 3 was skipped', () => {
+    const markdown = readFileSync(JSON.parse(run(baseEnvelope()).stdout).path, 'utf8');
+    expect(markdown).toContain('- Stage 3 semantic dedup: skipped (no embedding tool)');
   });
 
   it('Section 5 findings carry raised_by attribution', () => {

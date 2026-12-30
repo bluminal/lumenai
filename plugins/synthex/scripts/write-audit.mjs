@@ -40,6 +40,7 @@ Input envelope (top-level object):
                               outcome on a single finding),
                               minority_of_one? }], aggregator_resolution:
                               { name, source }, consolidation_trace?: {
+                              stage3_embedding_source? ("llm-embed" | "skipped"),
                               stage4_calls_dispatched, stage4_calls_skipped,
                               stage4_audit_warning?, position_randomization_seed?,
                               judge_mode_indicator }, continuation_event: null
@@ -255,6 +256,9 @@ function renderSection6(aggregatorResolution, trace) {
     `- Aggregator name: ${aggregatorResolution?.name}`,
     `- Resolution source: ${aggregatorResolution?.source}`,
   ];
+  if (t.stage3_embedding_source) {
+    lines.push(`- Stage 3 semantic dedup: ${t.stage3_embedding_source === 'skipped' ? 'skipped (no embedding tool)' : t.stage3_embedding_source}`);
+  }
   if (t.stage4_calls_dispatched !== undefined) {
     lines.push(`- Stage 4 LLM-tiebreaker calls dispatched: ${t.stage4_calls_dispatched}`);
   }

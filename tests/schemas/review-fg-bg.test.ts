@@ -18,7 +18,7 @@ const orchestrator = readFileSync(
   'utf8',
 );
 const ladder = readFileSync(
-  join(ROOT, 'plugins', 'synthex', 'docs', 'standing-pool-routing.md'),
+  join(ROOT, 'plugins', 'synthex', 'docs', 'capability-ladder.md'),
   'utf8',
 );
 const reviewCode = readFileSync(
@@ -27,8 +27,8 @@ const reviewCode = readFileSync(
 );
 
 describe('review-code.md defers FG/BG to the capability ladder (size-gated)', () => {
-  it('still routes level 3-4 through standing-pool-routing.md where FR-CA1/T5 lives', () => {
-    expect(reviewCode).toContain('docs/standing-pool-routing.md');
+  it('still routes level 3-4 through capability-ladder.md where FR-CA1/T5 lives', () => {
+    expect(reviewCode).toContain('docs/capability-ladder.md');
     expect(reviewCode).toMatch(/FR-HM21 levels 3-4/);
   });
 });
@@ -41,7 +41,7 @@ describe('multi-model-review-orchestrator.md Step 3 foreground batch (T5)', () =
   });
 });
 
-describe('standing-pool-routing.md level 3 stays host-name free for Cursor', () => {
+describe('capability-ladder.md level 3 stays host-name free for Cursor', () => {
   it('does not hard-code the Cursor product name in the FG/BG clause', () => {
     const level3Start = ladder.indexOf('**Parallel subagent fan-out.**');
     const level4Start = ladder.indexOf('**Sequential reviewers.**', level3Start);

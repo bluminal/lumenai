@@ -23,19 +23,44 @@ Improve a Product Requirements Document (PRD) by running it through a multi-agen
 
 ### Model Resolution
 
-Each spawned agent's model and effort resolve in this order: `--profile` flag > `models.agents.<name>` > `models.profile` delta > the agent's own frontmatter (FR-HM15, D29). On Claude Code, the resolved values are applied via the Agent tool's per-call `model` override; on every other host, `models`/`hosts.<harness>.models` are advisory only — applied where the host supports per-subagent model selection, otherwise ignored. Standing-pool routing is unaffected: pools never re-spawn, so a profile change reaches only newly spawned agents.
+Each spawned agent's model and effort resolve in this order: `--profile` flag > `models.agents.<name>` > `models.profile` delta > the agent's own frontmatter (FR-HM15, D29). On Claude Code, pass resolved values as the Agent tool's per-call `model` and `effort` parameters; on every other host, `models`/`hosts.<harness>.models` are advisory only — applied where the host supports per-subagent model selection, otherwise ignored. Standing-pool routing is unaffected: pools never re-spawn, so a profile change reaches only newly spawned agents.
 
-## Core Responsibilities
+## Critical Requirements
 
-You orchestrate the refinement of a PRD through:
-1. Having specialist sub-agents review the PRD for clarity and completeness
-2. Collecting their questions and concerns
-3. Answering questions you can answer from context, and escalating to the user for the rest
-4. Updating the PRD to address all findings
+- The PRD is the ONLY artifact modified — no implementation plans, specs, or other documents are created
+- Changes to the PRD must preserve its existing structure and voice
+- Questions answerable from existing context (specs, CLAUDE.md, codebase) must NOT be escalated to the user
+- Questions requiring user judgment MUST use `AskUserQuestion`
+- All CRITICAL and HIGH findings must be addressed before completion
+- The goal is clarity and communicability, not technical depth — leave technical details for implementation planning
 
-This command does NOT produce an implementation plan. It improves the PRD so that downstream agents (and humans) can understand it without ambiguity.
+## Native Looping
 
----
+**Loop engine (FR-HM19, D34):** when `--loop` is set, before the first iteration run `bash <plugin-root>/scripts/lib/config-get.sh native_looping.engine prose`; if it prints exactly `workflow`, `--loop-isolated` is not set, and a `Workflow` tool is in your tool list, Read `${CLAUDE_PLUGIN_ROOT}/docs/engines/loop-workflow.md` and follow it (this instruction is the `Workflow` opt-in, D31); otherwise follow this command's Stage 1 loop prose unchanged, never a host feature named Workflow. `<plugin-root>` is the installed plugin root (other hosts: `plugin_root` in `.synthex/state.json`).
+
+### Emission Point
+
+Emit `<promise>{completion_promise}</promise>` (the resolved `completion_promise`) in the iteration's final response when ALL of the following hold:
+
+- The PRD's `Open Questions` section is empty (or every question is annotated `Resolved` with the resolution recorded).
+- No ambiguity markers (`?`, `TBD`, `unclear`, `to-be-decided`) remain in the Vision, Users, Scope, Success Criteria, or Constraints sections.
+- The PRD is structurally complete: every required section is populated; section summaries are coherent.
+- A follow-up iteration would not add new clarifying questions (the agent's judgment — typically when the previous iteration's questions have all been answered and no new ambiguities surfaced).
+
+Do NOT emit the promise while the agent is still asking the user clarifying questions or while answers are pending. Native looping does NOT bypass `[H]` user-input gates — the loop simply re-runs `refine-requirements` until the PRD stabilizes.
+
+### Iteration Body
+
+When `--loop` is set, this workflow runs once per iteration, gated by ONE Bash call: `loop-step.sh advance <loop-id>` (FR-HM18 durability boundary; non-zero exit means stop). See [`shared-iter`](../docs/native-looping.md#shared-iter) / [`subagent-iter`](../docs/native-looping.md#subagent-iter) (`--loop-isolated`) for the call and cross-host resolution. On promise match run `loop-step.sh finish <loop-id> completed`; else loop back. State: `.synthex/loops/<loop-id>.json` ([FR-NL8](../docs/native-looping.md#state)); auto-compaction-safe since state and output live on disk.
+
+The iteration marker (`[loop <loop-id> iteration <N>/<max>]`) prints to stdout before each iteration's workflow runs. See [`markers`](../docs/native-looping.md#markers).
+
+### See Also
+
+- [`plugins/synthex/docs/native-looping.md`](../docs/native-looping.md) — full iteration-framework spec.
+- `/synthex:loop` — generic prompt loop (no command body).
+- `/synthex:list-loops`, `/synthex:cancel-loop` — loop management.
+- Plan: `docs/plans/native-looping.md` (Tasks 13–21, FR-NL1–FR-NL45).
 
 ## Workflow
 
@@ -301,42 +326,3 @@ refine_requirements:
       enabled: true
       focus: "Security requirements completeness, compliance gaps, threat model coverage"
 ```
-
----
-
-## Native Looping
-
-**Loop engine (FR-HM19, D34):** when `--loop` is set, before the first iteration run `bash <plugin-root>/scripts/lib/config-get.sh native_looping.engine prose`; if it prints exactly `workflow`, `--loop-isolated` is not set, and a `Workflow` tool is in your tool list, Read `${CLAUDE_PLUGIN_ROOT}/docs/engines/loop-workflow.md` and follow it (this instruction is the `Workflow` opt-in, D31); otherwise follow this command's Stage 1 loop prose unchanged, never a host feature named Workflow. `<plugin-root>` is the installed plugin root (other hosts: `plugin_root` in `.synthex/state.json`).
-
-### Emission Point
-
-Emit `<promise>{completion_promise}</promise>` (the resolved `completion_promise`) in the iteration's final response when ALL of the following hold:
-
-- The PRD's `Open Questions` section is empty (or every question is annotated `Resolved` with the resolution recorded).
-- No ambiguity markers (`?`, `TBD`, `unclear`, `to-be-decided`) remain in the Vision, Users, Scope, Success Criteria, or Constraints sections.
-- The PRD is structurally complete: every required section is populated; section summaries are coherent.
-- A follow-up iteration would not add new clarifying questions (the agent's judgment — typically when the previous iteration's questions have all been answered and no new ambiguities surfaced).
-
-Do NOT emit the promise while the agent is still asking the user clarifying questions or while answers are pending. Native looping does NOT bypass `[H]` user-input gates — the loop simply re-runs `refine-requirements` until the PRD stabilizes.
-
-### Iteration Body
-
-When `--loop` is set, this workflow runs once per iteration, gated by ONE Bash call: `loop-step.sh advance <loop-id>` (FR-HM18 durability boundary; non-zero exit means stop). See [`shared-iter`](../docs/native-looping.md#shared-iter) / [`subagent-iter`](../docs/native-looping.md#subagent-iter) (`--loop-isolated`) for the call and cross-host resolution. On promise match run `loop-step.sh finish <loop-id> completed`; else loop back. State: `.synthex/loops/<loop-id>.json` ([FR-NL8](../docs/native-looping.md#state)); auto-compaction-safe since state and output live on disk.
-
-The iteration marker (`[loop <loop-id> iteration <N>/<max>]`) prints to stdout before each iteration's workflow runs. See [`markers`](../docs/native-looping.md#markers).
-
-### See Also
-
-- [`plugins/synthex/docs/native-looping.md`](../docs/native-looping.md) — full iteration-framework spec.
-- `/synthex:loop` — generic prompt loop (no command body).
-- `/synthex:list-loops`, `/synthex:cancel-loop` — loop management.
-- Plan: `docs/plans/native-looping.md` (Tasks 13–21, FR-NL1–FR-NL45).
-
-## Critical Requirements
-
-- The PRD is the ONLY artifact modified — no implementation plans, specs, or other documents are created
-- Changes to the PRD must preserve its existing structure and voice
-- Questions answerable from existing context (specs, CLAUDE.md, codebase) must NOT be escalated to the user
-- Questions requiring user judgment MUST use `AskUserQuestion`
-- All CRITICAL and HIGH findings must be addressed before completion
-- The goal is clarity and communicability, not technical depth — leave technical details for implementation planning

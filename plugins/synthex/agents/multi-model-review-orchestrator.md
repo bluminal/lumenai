@@ -105,7 +105,7 @@ The summary is emitted regardless of warnings; blocked errors prevent the summar
 
 ### Step 1 — Bundle Assembly (D5, FR-MR28)
 
-Run `scripts/assemble-bundle.sh assemble` ONCE (Bash) — this replaces the retired `context-bundle-assembler` agent (FR-HM26): a mechanical script performs the byte-cap routing so it never re-emits the whole bundle through an LLM. Pass:
+Run `scripts/assemble-bundle.sh assemble` ONCE (Bash). Pass:
 - `--artifact <artifact_path>` (from input)
 - `--touched <path>` for each entry in `touched_files` (from input)
 - `--convention <path>` for each entry in `config.multi_model_review.context.convention_paths` if set, else the default `[CLAUDE.md, .eslintrc, .prettierrc]`
@@ -115,7 +115,7 @@ The script reads `multi_model_review.context.max_file_bytes` / `.max_bundle_byte
 
 If the script exits `2` (`error_code: "narrow_scope_required"` — the artifact alone exceeds `max_bundle_bytes`), surface that error to the caller and stop. The caller decides whether to retry with a narrower scope.
 
-On success (exit `0`): read the written bundle JSON. The artifact and every conventions/touched/spec file at or under `max_file_bytes` are already inlined verbatim in `files[]` — no LLM call needed for those. For each entry in `needs_summary[]` (a file over `max_file_bytes` the script deliberately did NOT read or summarize), issue one Haiku `effort: low` summarization call per entry (focus: shape and structure relevant to the artifact under review), then merge the resulting summary text into `files[]` for that path and flip its manifest entry's `inlined` flag to `true`. This is the only LLM cost bundle assembly incurs — the "no 200 KB Haiku re-emission" saving FR-HM26 exists for. The artifact itself is NEVER in `needs_summary` (Behavioral Rule 1, carried over from the retired agent) and is always inlined verbatim by the script.
+On success (exit `0`): read the written bundle JSON. The artifact and every conventions/touched/spec file at or under `max_file_bytes` are already inlined verbatim in `files[]` — no LLM call needed for those. For each entry in `needs_summary[]` (a file over `max_file_bytes` the script deliberately did NOT read or summarize), issue one Haiku `effort: low` summarization call per entry (focus: shape and structure relevant to the artifact under review), then merge the resulting summary text into `files[]` for that path and flip its manifest entry's `inlined` flag to `true`. The artifact itself is NEVER in `needs_summary` and is always inlined verbatim by the script.
 
 Hold the assembled bundle for delivery to all proposers. The bundle is **identical for every proposer** per D5. After consolidation finishes, remove the bundle file by running `scripts/assemble-bundle.sh cleanup <bundle-path>` ("at run end" per the FR-HM26 acceptance criteria); the script also self-sweeps every bundle older than 24h on its next `assemble` run as a backstop for crashed/incomplete invocations.
 
@@ -226,7 +226,7 @@ The header is required in the orchestrator's output and is validated by Task 22'
 
 ## Consolidation Pipeline
 
-After the unified envelope is assembled (Step 5) and failure handling is applied (Step 6), run the consolidation pipeline on the `findings[]` array before returning to the caller. Consolidation proceeds through Stages 1, 2, 4, 5, 5b, and 6 in sequence.
+After the unified envelope is assembled (Step 5) and failure handling is applied (Step 6), run the consolidation pipeline on the `findings[]` array before returning to the caller. Consolidation proceeds through Stages 1, 2, 3, 4, 5, 5b, and 6 in sequence.
 
 ### Step 8a — Stage 1: Fingerprint Dedup (FR-MR14, Task 24)
 
@@ -267,30 +267,18 @@ Group the Stage 1 output by `(file, symbol)` tuple. Within each bucket, compare 
   - Finding B: `"CSRF token check missing"` → tokens `{missing, csrf, token, check}`
   - Jaccard = 4/4 = 1.0 → **merged**
 
-### Step 8b-2 — Stage 3: Embedding-Based Semantic Dedup (Phase 7, FR-MR14, D23)
+### Step 8b-2 — Stage 3: Embedding-Based Semantic Dedup (FR-MR14, D23)
 
-After Stage 2 lexical dedup, run embedding-based semantic dedup within `(file, symbol)` buckets.
+Needs a real embedding tool. Probe with `llm embed --version` (no-op call):
 
-**Embedding source resolution (D23):**
-1. Probe `llm embed --version` (no-op call). If it succeeds: use `llm embed` for all Stage 3 embedding computation.
-2. If `llm embed` is unavailable (CLI missing, plugin missing, or version-probe errors): fall back to host-session embedding (this Sonnet session computes embeddings inline via its native embedding capability).
+- **It succeeds:** run the steps below and set `consolidation_trace.stage3_embedding_source: "llm-embed"` for the audit artifact.
+- **It fails** (CLI or plugin missing, or any error): skip this stage and set `stage3_embedding_source: "skipped"` instead. Never estimate embeddings or similarity scores yourself: a model cannot compute them, so the numbers would be invented. Go on to Stage 4.
 
-The chosen embedding source is recorded in the audit artifact (`stage3_embedding_source: "llm-embed" | "host-session"`).
-
-**Algorithm:**
-1. For each remaining finding (post Stages 1+2), compute an embedding of `title + " " + description` using the resolved source.
-2. Within each `(file, symbol)` bucket, compute pairwise cosine similarity between all finding pairs.
-3. **Auto-merge threshold:** pairs with cosine similarity ≥ `multi_model_review.consolidation.stage3_embedding_threshold` (default `0.85`) are merged immediately — preserve the highest-severity description; populate `raised_by[]` with both contributors. (Same merge semantics as Stage 2.)
-4. **Stage 4 input gate:** pairs with cosine similarity in `[0.7, 0.85)` are forwarded to Stage 4 LLM tiebreaker for adjudication. **This REPLACES D18's textual pre-filter** — embedding similarity is now the primary input gate to Stage 4.
-5. Pairs below 0.7 cosine similarity are NOT merged at Stage 3 and NOT forwarded to Stage 4.
-
-**D18 max-calls cap continues to apply at Stage 4** — the per-consolidation cap (`stage4.max_calls_per_consolidation`, default 25) bounds total Stage 4 LLM calls regardless of how many pairs Stage 3 forwards.
-
-**Threshold configurability:** Both thresholds are configurable per `defaults.yaml`:
-- `multi_model_review.consolidation.stage3_embedding_threshold` (default 0.85) — auto-merge cutoff
-- `multi_model_review.consolidation.stage3_stage4_floor` (default 0.7) — minimum cosine to forward to Stage 4
-
-When the embedding source is `host-session`, embeddings are computed batch-by-bucket (one prompt per bucket) to amortize the model invocation cost. When the source is `llm embed`, embeddings can be computed in parallel.
+1. For each finding left after Stages 1 and 2, compute an embedding of `title + " " + description` with `llm embed`.
+2. Within each `(file, symbol)` bucket, compute the cosine similarity of every pair.
+3. **Merge** pairs at or above `multi_model_review.consolidation.stage3_embedding_threshold` (default `0.85`), with the same merge semantics as Stage 2.
+4. **Forward to Stage 4** pairs from `multi_model_review.consolidation.stage3_stage4_floor` (default `0.7`) up to that threshold. `max_calls_per_consolidation` still caps Stage 4.
+5. Leave pairs below the floor alone.
 
 ---
 
@@ -301,6 +289,8 @@ For each `(file, symbol)` bucket that still contains candidate pairs after Stage
 **D18 bound: pre-filter + per-consolidation cap.**
 
 #### Pre-filter (≥30% Jaccard)
+
+**When Stage 3 ran**, its forwarded pairs are the candidates and this pre-filter does not apply. **When Stage 3 was skipped**, every pair left in a bucket is checked here:
 
 Candidate pairs MUST share ≥30% normalized-title Jaccard similarity before being submitted to the LLM judge. Pairs whose Jaccard falls below 30% are NOT submitted to the LLM. This 30% gate is distinct from Stage 2's `stage2_jaccard_threshold` (default 0.8): Stage 2 merges high-confidence pairs; Stage 4's 30% lower gate controls which remaining ambiguous pairs warrant LLM adjudication.
 
@@ -424,11 +414,11 @@ The self-preference warning (Step 0c) fires when the aggregator family equals th
 
 ### Step 9 — Return Consolidated Envelope
 
-Return the consolidated envelope. The `findings[]` array now contains CONSOLIDATED findings (post-Stages 1, 2, 4, 5, 5b, 6) with `raised_by[]` populated for every finding. The `per_reviewer_results` table still contains per-reviewer raw counts (for audit traceability — these counts reflect pre-consolidation findings from each proposer).
+Return the consolidated envelope. The `findings[]` array now contains CONSOLIDATED findings (post-Stages 1, 2, 3, 4, 5, 5b, 6) with `raised_by[]` populated for every finding. The `per_reviewer_results` table still contains per-reviewer raw counts (for audit traceability — these counts reflect pre-consolidation findings from each proposer).
 
 #### Audit artifact write (FR-MR24, FR-HM26, FR-HM44)
 
-Before returning the envelope, write the per-invocation audit artifact. `audit-artifact-writer` (the Haiku sub-agent this used to describe) is retired — it had no invocation site (FR-HM44); `plugins/synthex/scripts/write-audit.mjs` now owns the write and reproduces its file path, filename pattern, and all 7 required + up to 4 optional markdown sections exactly (Task 42). Run it as ONE Bash call, guarded with `command -v node`:
+Before returning the envelope, write the per-invocation audit artifact (7 required and up to 4 optional markdown sections) with `plugins/synthex/scripts/write-audit.mjs`. Run it as ONE Bash call, guarded with `command -v node`:
 
 ```bash
 if command -v node >/dev/null 2>&1; then
@@ -459,21 +449,7 @@ No file is written, on either path, when `multi_model_review.audit.enabled` is f
 2. **The bundle is identical for every proposer.** Per D5; assembled once via `scripts/assemble-bundle.sh` (Step 1); delivered verbatim to all.
 3. **Native and external proposers are uniform downstream.** Same envelope shape, same `per_reviewer_results` array. The source_type field distinguishes them; nothing else.
 4. **Failure surfaces are distinct:** all-externals-failed (continue with warning), all-natives-failed (CRITICAL stop), cloud-surface (single remediation error). Each has verbatim warning text.
-5. **Consolidation pipeline runs in sequence:** Stage 1 (fingerprint dedup) → Stage 2 (lexical dedup) → Stage 3 (embedding-based semantic dedup, D23) → Stage 4 (LLM tiebreaker, bounded) → Stage 5 (severity reconciliation) → Stage 5b (contradiction scan + CoVe) → Stage 6 (minority-of-one demotion). No stage is skipped.
-6. **Stage 4 is bounded by D18:** pre-filter ≥30% Jaccard + per-consolidation cap from config. Never exceed `max_calls_per_consolidation`.
+5. **Consolidation pipeline runs in sequence:** Stage 1 (fingerprint dedup) → Stage 2 (lexical dedup) → Stage 3 (embedding-based semantic dedup, only with an embedding tool) → Stage 4 (LLM tiebreaker, bounded) → Stage 5 (severity reconciliation) → Stage 5b (contradiction scan + CoVe) → Stage 6 (minority-of-one demotion). Only Stage 3 may be skipped, and the audit artifact says so.
+6. **Stage 4 is bounded by D18:** pre-filter (Stage 3, or ≥30% Jaccard when it was skipped) + per-consolidation cap from config. Never exceed `max_calls_per_consolidation`.
 7. **Aggregator resolution is deterministic.** D17 strict total-order tier table; never returns ties.
 8. **Findings are NEVER dropped.** Demotion (Stage 6), supersession (Stage 5b CoVe), and severity reconciliation (Stage 5) all preserve findings. Only the severity or `superseded_by_verification` flag is adjusted.
-
----
-
-## Source Authority
-
-FR-MR9 (adapter envelope, Task 4), FR-MR11 (Sonnet orchestrator), FR-MR12 (single-batch fan-out, Step 3), FR-MR14 (Stages 1/2/4, Steps 8a/8b/8c; Stage 5b, Step 8e), FR-MR14a (Stage 5, Step 8d), FR-MR14b (Stage 6, Step 8f), FR-MR15 (aggregator tier-table + bias mitigation, Step 8g), FR-MR17 (native-only continuation, cloud-surface remediation), FR-MR20 (preflight, Step 0), FR-MR28 (context bundle role), D5 (single source of truth for bundle), D6 (single parallel Task batch), D17 (aggregator tier table, Step 2/0e/8g), D18 (Stage 4 bound, Step 8c), D21 (path-and-reason header regex, Step 7), D23 (Stage 3 embedding fallback, Step 8b-2), NFR-MR2 (cloud-surface remediation, Step 6), `multi_model_review.consolidation.{stage2_jaccard_threshold, stage3_embedding_threshold, stage3_stage4_floor, stage4.max_calls_per_consolidation}` (consolidation config keys), Task 5 (`context-bundle-assembler`, Step 1), Task 4 (adapter contract, Step 3), Task 1 (canonical finding schema), FR-MR24 (audit artifact requirements, Step 9), FR-HM26 (script replaces `audit-artifact-writer`, Step 9), FR-HM44 (latent defect: the agent had no invocation site), Task 42 (`write-audit.mjs`, Step 9).
-
----
-
-## Scope Constraints (Milestones 3.1–3.3)
-
-All consolidation stages are implemented above: ~~Stage 5 — Severity reconciliation (Task 28).~~ DONE (Step 8d, FR-MR14a). ~~Stage 5b — Contradiction scan / CoVe (Tasks 29a/29b).~~ DONE (Step 8e). ~~Stage 6 — Minority-of-one detection (Task 30).~~ DONE (Step 8f, FR-MR14b). ~~Aggregator bias-mitigation (Task 31).~~ DONE (Step 8g, FR-MR15) — Q3 inline-vs-separate aggregator-prompt partially resolved: D17 takes precedence (external adapter path documented); inline host-fallback documented for v1. ~~Stages 1+2 land in Task 24+25 (Milestone 3.2).~~ DONE (Steps 8a/8b). ~~Stage 4 in Task 26.~~ DONE (Step 8c). ~~Preflight is added inline in Task 21.~~ DONE (Step 0). ~~Stage 3 deferred to Phase 7.~~ DONE (Step 8b-2, D23).
-
-~~audit-artifact-writer (Milestone 4.0, Task 39).~~ DONE (Step 9, Task 42, FR-HM26/FR-HM44) — the agent is retired; `scripts/write-audit.mjs` writes the audit artifact directly, guarded with `command -v node` and a documented prose fallback.

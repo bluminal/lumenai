@@ -148,12 +148,12 @@ Agents focused on understanding users, measuring outcomes, and driving improveme
 | Command | Purpose | Agents Orchestrated |
 |---------|---------|-------------------|
 | `/init` | Initialize project configuration and directories. Delegates the multi-model review sub-step to `/configure-multi-model`. | -- |
-| `/configure-multi-model` | Re-runnable wizard for the `multi_model_review` config block. Detects CLIs, runs auth checks, surfaces three options, shows FR-MR27 data-transmission warning. Idempotent. | -- |
+| `/configure-multi-model` | Re-runnable wizard for the `multi_model_review` config block. Detects CLIs, runs auth checks, surfaces four options (one of them keeps it off in this project, whatever your personal settings say), shows FR-MR27 data-transmission warning. Idempotent. | -- |
 | `/dismiss-upgrade-nudge` | Silence the SessionStart upgrade nudge for this project. No arguments; idempotent. | -- |
 | `/loop` | Generic looping primitive — loops a prompt (literal or file) until a completion promise is emitted or `--max-iterations` is reached. See "Native Looping" below. | -- |
 | `/list-loops` | Enumerate running and recently-terminal loops in the project. Read-only. | -- |
 | `/cancel-loop` | Cancel a loop by id, or `--all` running loops. Idempotent on terminal-status loops. | -- |
-| `/next-priority` | Execute next highest-priority tasks. Supports `--auto-decide` for unattended runs (see "Autonomous Decisions" below) `--in-cloud` / `execution_environment: cloud` for Cursor cloud subagents (see "Cloud Execution" below), and `--in-workspace` / `execution_environment: workspace` for Orca or Herdr child workspaces (see "Host Workspaces" below). | Tech Lead |
+| `/next-priority` | Execute next highest-priority tasks. Supports `--allow-skip` to skip blocked tasks and keep agents busy (see "Skipping Blocked Tasks" below), `--auto-decide` for unattended runs (see "Autonomous Decisions" below) `--in-cloud` / `execution_environment: cloud` for Cursor cloud subagents (see "Cloud Execution" below), and `--in-workspace` / `execution_environment: workspace` for Orca or Herdr child workspaces (see "Host Workspaces" below). | Tech Lead |
 | `/write-prd` | Author a PRD from supplied (`--from`) and discovered sources. Every requirement carries a provenance tag (`[S]`/`[U]`/`[D]`/`[A]`) and `lint-prd.mjs` blocks unconfirmed assumptions. | Product Manager |
 | `/write-implementation-plan` | Transform PRD into implementation plan | PM + Architect + Design System Agent + Tech Lead |
 | `/review-code` | Multi-perspective code review | Code Reviewer + Security Reviewer + Performance Engineer (opt.) |
@@ -301,6 +301,15 @@ Synthex ships generated Cursor subagent wrappers at `plugins/synthex/cursor-agen
 
 Foreground vs background remains a per-call Task argument (`run_in_background`) — wrappers never set `is_background`.
 
+## Skipping Blocked Tasks (`--allow-skip`)
+
+By default `/next-priority` takes the top `concurrent_tasks` ranked tasks, so if all of them are blocked (an unmet dependency, an `[H]` gate not yet approved) nothing runs. With `--allow-skip`, it skips those tasks and keeps walking down the ranked list until it finds `concurrent_tasks` actionable, independent tasks. If the current milestone has none, it may take work from the next milestone in the same phase; phase boundaries are never crossed. Every skip is reported (task and blocker) so blocked high-priority work stays visible. Works with `--loop` (skipped-but-blocked tasks next to actionable ones are not an idle iteration), `--in-cloud` and `--in-workspace`.
+
+```
+/synthex:next-priority --allow-skip
+/synthex:next-priority --loop --allow-skip --auto-decide
+```
+
 ## Autonomous Decisions (`--auto-decide`)
 
 `/next-priority` accepts an opt-in `--auto-decide` flag for unattended `--loop` runs. Normally, when the Tech Lead sub-agent reaches a high-impact decision or an ambiguous requirement it already has a recommendation for, it stops and asks via `AskUserQuestion` — which halts an unattended loop. With `--auto-decide` set, the Tech Lead takes its own recommended option instead of asking, and records the decision, the alternatives it considered, and its reasoning in the implementation plan for later human review.
@@ -318,6 +327,8 @@ This is scoped narrowly: `[H]` (human-validated) acceptance criteria are **never
 ```
 
 ## Standing Review Pools
+
+> **Standing review pools will be removed in the next major version.** Reviews keep working without them: `/synthex:review-code` and `/synthex:performance-audit` start fresh reviewers each time. If you rely on pools, please [open an issue](https://github.com/bluminal/lumenai/issues).
 
 When a standing review pool is running (`/synthex:start-review-team`), `/review-code` and `/performance-audit` automatically route to the pool — no flags required. Routing is **off by default unless `standing_pools.enabled: true`** in `.synthex/config.yaml` (or, for one major version, the legacy `.synthex-plus/config.yaml`; see D6).
 

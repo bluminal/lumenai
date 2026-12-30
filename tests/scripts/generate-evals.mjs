@@ -64,6 +64,10 @@ const FENCE_BY_TYPE = {
  * verdict word, which the model sometimes emits").
  */
 function buildVerdictPattern(entry) {
+  // architect / product-manager reviews have no PASS/WARN/FAIL verdict line;
+  // their locked header is the review heading itself.
+  const header = entry.headerPattern || manifest.headerPatterns?.[entry.agent];
+  if (header) return header;
   const heading = manifest.verdictHeadings[entry.agent];
   if (!heading) {
     throw new Error(`No verdictHeadings entry for agent "${entry.agent}"`);

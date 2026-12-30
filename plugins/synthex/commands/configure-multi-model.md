@@ -24,7 +24,7 @@ This command is the standalone wizard for the `multi_model_review` block in `.sy
 Read `@{config_path}` (default `.synthex/config.yaml`).
 
 - **If the file does not exist:** skip to Step 1. The wizard runs in fresh-configuration mode.
-- **If the file exists and the `multi_model_review` top-level key is absent:** skip to Step 1. Treat as fresh configuration.
+- **If the file exists and the `multi_model_review` top-level key is absent, or the block has no `enabled` line:** skip to Step 1. Treat as fresh configuration.
 - **If the file exists and `multi_model_review.enabled: false` is present:** skip to Step 1. The user previously opted out, but they invoked this command to reconsider; treat as fresh configuration but preserve any other keys in the existing block when writing.
 - **If the file exists and `multi_model_review.enabled: true` is present:** surface the current settings and present re-entry options via `AskUserQuestion`:
 
@@ -36,7 +36,7 @@ Read `@{config_path}` (default `.synthex/config.yaml`).
 > - `reviewers: [<list from config>]`
 > - `per_command.review_code.enabled: <value from config>`
 > - `per_command.write_implementation_plan.enabled: <value from config>`
-> - `aggregator.command: <value from config>`
+> - `aggregator.command: <value from config, or "auto (default)" when it is not set>`
 >
 > (If both `per_command` values are `false`, add: "No command uses multi-model review yet — choose Re-run to turn it on.")
 >
@@ -49,7 +49,7 @@ Read `@{config_path}` (default `.synthex/config.yaml`).
 Apply the chosen option:
 
 - **Re-run the wizard:** proceed to Step 1.
-- **Reset to disabled:** edit `@{config_path}` so that `multi_model_review.enabled: false` (the master switch gates every `per_command` switch, so leave those as-is). Do NOT delete the `multi_model_review` block — the explicit `false` value is the signal that the user opted out (D-UO5). Print a one-line confirmation: `Multi-model review disabled. Re-run /synthex:configure-multi-model to re-enable.` Exit.
+- **Reset to disabled:** edit `@{config_path}` so that `multi_model_review.enabled: false` (add the line if the block does not have it; the master switch gates every `per_command` switch, so leave those as-is). Do NOT delete the `multi_model_review` block — the explicit `false` value is the signal that the user opted out (D-UO5). Print a one-line confirmation: `Multi-model review disabled. Re-run /synthex:configure-multi-model to re-enable.` Exit.
 - **Leave as-is:** print `No changes made.` Exit.
 
 ### 1. Configure Multi-Model Review (optional)
@@ -87,6 +87,8 @@ The `grok` auth check is `"${CLAUDE_PLUGIN_ROOT}/scripts/adapters/grok-review.sh
 
 The `cursor-agent` auth check is `"${CLAUDE_PLUGIN_ROOT}/scripts/adapters/cursor-review.sh" --auth-check`, which runs the model and family guard, then `cursor-agent status --format json`, and sends no prompt. On other hosts (Codex, Gemini CLI, OpenCode, Grok, Hermes), or if `${CLAUDE_PLUGIN_ROOT}` is empty, use the installed plugin root: `plugin_root` from `.synthex/state.json`, else the directory two levels above the wrapper you were loaded from.
 
+**Is it on now?** In the same batch, run `bash <plugin-root>/scripts/lib/config-get.sh multi_model_review.enabled false` (`<plugin-root>` is the installed plugin root; other hosts: `plugin_root` in `.synthex/state.json`, else the directory two levels above the wrapper you were loaded from). It reads the project, personal and default settings together. `true` means on, `false` means off. If it cannot run, Read `.synthex/config.yaml` and `~/.config/synthex/config.yaml` instead: a `false` in either means off, otherwise a `true` in either means on. If that fails too, the answer is "could not check".
+
 **All presence and auth checks dispatch concurrently in a single parallel Bash batch** — preflight wall-clock is bounded by the slowest single check + collation overhead, not by the sum of per-CLI latencies.
 
 For the first six CLIs, auth checks that exit 0 are treated as authenticated regardless of advisory text on stdout/stderr. Only the exit code determines the auth result.
@@ -118,7 +120,7 @@ Bucket results into four groups after collation. Each CLI lands in exactly one g
 | `grok` | `grok-review-prompter` |
 | `cursor-agent` | `cursor-review-prompter` |
 
-#### 1b. Surface Three Options via AskUserQuestion
+#### 1b. Surface the Options via AskUserQuestion
 
 Use the `AskUserQuestion` tool to present the options:
 
@@ -130,9 +132,16 @@ Use the `AskUserQuestion` tool to present the options:
 >
 > 1. **Enable with detected CLIs** — write `multi_model_review.enabled: true`, `reviewers: [<adapter names of ONLY authenticated CLIs>]`, and `per_command.review_code.enabled: true` + `per_command.write_implementation_plan.enabled: true` to `.synthex/config.yaml` (a re-run also keeps manual opt-in adapters already in `reviewers`; Step 1d). Option label lists ONLY authenticated CLIs (D22 — option only includes CLIs that pass both `which` AND auth check), never a manual opt-in CLI. When the config sets `per_reviewer.grok-review-prompter.allow_api_key_billing: true`, show grok in the label as `grok (may bill XAI_API_KEY per token)`.
 > 2. **Enable later (show snippet)** — print a commented-out `multi_model_review:` YAML snippet matching the `multi_model_review:` block structure from `defaults.yaml`; detected CLIs appear as commented-out reviewers. User can uncomment when ready.
-> 3. **Skip** — do not write any `multi_model_review` config. Default behavior preserved.
+> 3. **Skip** — write nothing. This does not switch anything off: if your personal settings turn multi-model review on, it stays on in this project, and reviews here can send your code to those outside tools.
+> 4. **Keep it off in this project** — write `multi_model_review.enabled: false` to `.synthex/config.yaml`. This wins over personal settings, for everyone who works in this project. Only an explicit `--multi-model` flag or a multi-model pool still uses outside tools.
 
 Print the two text listings below as plain text BEFORE asking the question, so the user reads them before choosing.
+
+**Current state.** Print one of these before the question too, from the "Is it on now?" check:
+
+- on: `Multi-model review is ON for you in this project (set in <.synthex/config.yaml, or your personal settings>). Reviews here can send code to outside tools. To stop that, choose "Keep it off in this project".`
+- off: `Multi-model review is off for you in this project.`
+- could not check: `Could not check whether your personal settings (~/.config/synthex/config.yaml) turn multi-model review on. If they do, reviews here can send code to outside tools.`
 
 If the detection results include detected-but-unauthenticated CLIs, surface them SEPARATELY with remediation hints (per D22 — e.g., `"Detected but unauthenticated: gemini — set \`GEMINI_API_KEY\` or run \`gcloud auth login\` to enable"`).
 
@@ -171,7 +180,7 @@ Proceed to write the config only after this warning is displayed. (The Grok and 
 **Option 1 — Enable with detected CLIs:**
 
 1. Display the data-transmission warning (step 1c).
-2. Write the following keys to `.synthex/config.yaml`:
+2. Write the following keys to `.synthex/config.yaml`. A project set up by `/synthex:init` has no `multi_model_review` block yet: add one at the end of the file with only these keys. If the block exists, change or add these keys inside it and keep its other keys. Never add a second `multi_model_review` block, and never copy other values from `defaults.yaml`.
    - `multi_model_review.enabled: true`
    - `multi_model_review.reviewers: [<adapter names>]` — `reviewers` holds adapter names, never CLI names: map each CLI through the Step 1a table (e.g. `codex` → `codex-review-prompter`). Write authenticated CLIs only: the CLIs that passed both the presence check AND the auth check (D22) and are not in the "detected — opt in manually" bucket. Do NOT include detected-but-unauthenticated CLIs or manual opt-in CLIs in this list.
    - **Re-run: keep manual opt-ins.** When the existing `multi_model_review.reviewers` already holds the adapter of a CLI that is in this run's "detected — opt in manually" bucket (`cursor-review-prompter`; `grok-review-prompter` when grok is in that bucket), keep it: write the authenticated adapters first, then each kept entry in its existing order, without duplicates. Print one line per kept entry, e.g. `Kept cursor-review-prompter (manual opt-in)`. The user added it by hand, so the wizard never removes it; to remove it, edit `reviewers` or choose Reset to disabled.
@@ -215,7 +224,11 @@ Detected CLIs appear as commented-out reviewers in the snippet. Do NOT write any
 
 **Option 3 — Skip:**
 
-Do not write any `multi_model_review` config. The feature remains disabled (default behavior preserved per FR-MR23).
+Do not write any `multi_model_review` config, so nothing changes (default behavior preserved per FR-MR23). Print one line that matches the current state: `Nothing written. Multi-model review stays ON for you in this project. To switch it off, run /synthex:configure-multi-model and choose "Keep it off in this project".`, or `Nothing written. Multi-model review stays off here, unless your personal settings (~/.config/synthex/config.yaml) turn it on later.`, or, when it could not be checked, the "could not check" line above.
+
+**Option 4 — Keep it off in this project:**
+
+Write `multi_model_review.enabled: false` to `.synthex/config.yaml`: change the value if the key exists, otherwise add it (with the `multi_model_review:` block if that is missing). Write no other keys. Print one line: `Multi-model review is off in this project for everyone, unless someone passes --multi-model or starts a multi-model pool. Re-run /synthex:configure-multi-model to change this.`
 
 #### Anti-pattern: do NOT write API keys to config
 

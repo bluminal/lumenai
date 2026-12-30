@@ -149,6 +149,39 @@ describe('configure-multi-model.md — Task 18 structural validation', () => {
     });
   });
 
+  // init writes a short config, so the block is usually missing, and personal
+  // settings can keep multi-model review on after a "Skip".
+  describe('Short project config and personal settings', () => {
+    const option = (n: number) => {
+      const from = content.indexOf(`**Option ${n} — `);
+      return content.slice(from, content.indexOf(n === 4 ? '#### Anti-pattern' : `**Option ${n + 1} — `, from));
+    };
+
+    it('Option 1 adds the block when it is missing and never adds a second one', () => {
+      expect(option(1)).toMatch(/has no `multi_model_review` block yet: add one at the end of the file with only these keys/);
+      expect(option(1)).toMatch(/Never add a second `multi_model_review` block/);
+    });
+
+    it('Skip says it switches nothing off, in the question, and reports the real state after', () => {
+      expect(content).toMatch(/^> 3\. \*\*Skip\*\*.*does not switch anything off.*personal settings.*send your code/m);
+      expect(option(3)).toContain('stays ON for you in this project');
+      expect(option(3)).toMatch(/stays off here, unless your personal settings .* turn it on/);
+      expect(option(3)).toContain('Keep it off in this project');
+    });
+
+    it('offers an explicit off that writes enabled: false', () => {
+      expect(content).toMatch(/^> 4\. \*\*Keep it off in this project\*\*.*`multi_model_review\.enabled: false`.*wins over personal settings/m);
+      expect(option(4)).toMatch(/otherwise add it \(with the `multi_model_review:` block if that is missing\)/);
+    });
+
+    it('says before the question whether it is on now, also when that cannot be checked', () => {
+      expect(content).toContain('config-get.sh multi_model_review.enabled false');
+      expect(content).toMatch(/\*\*Current state\.\*\* Print one of these before the question too/);
+      expect(content).toMatch(/^- on: .*Reviews here can send code to outside tools/m);
+      expect(content).toMatch(/^- could not check: /m);
+    });
+  });
+
   // Regression: wizard auth checks drifted from the adapters' own Step 2 checks.
   describe("Detection table mirrors each adapter's auth check", () => {
     const row = (cli: string) => content.split('\n').find((l) => l.startsWith(`| \`${cli}\` |`)) ?? '';

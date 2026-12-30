@@ -46,6 +46,8 @@ If `standing_pools.enabled` is true (`.synthex/config.yaml`; falls back per D6 t
 
 ### 1c. Sandbox-Yolo Spawn Confirmation (ADR-003 / D27 / FR-MMT21)
 
+**Only when an outside CLI takes part.** Decide after the pool choice (1b) and any multi-model decision, counting external reviewers inside a routed pool. With none, skip this whole step, the no-terminal abort included. If you can't tell, run it.
+
 Read `${CLAUDE_PLUGIN_ROOT}/docs/sandbox-yolo.md` (performance-audit variant) and follow it. On other hosts, resolve the plugin root via `.synthex/state.json`.
 
 **When stdin is not a TTY** (CI, scripted invocation, stdin redirected from `/dev/null`), treat as default-N and abort cleanly without prompting. This mirrors the TTY guard documented for the waiting indicator and prevents unbounded CI hangs on the unanswerable prompt. Detect non-TTY stdin before reading the prompt; do NOT block waiting for input that will never arrive.
@@ -74,7 +76,7 @@ Before invoking the Performance Engineer, gather context:
 
 ### 4. Launch Performance Engineer
 
-FR-HM21 levels 3-4 (Capability Ladder, `${CLAUDE_PLUGIN_ROOT}/docs/standing-pool-routing-performance-audit.md`): if a tool named `Agent`, `Task`, `task`, `spawn_agent`, or `delegate_task` is in your tool list, invoke the **Performance Engineer sub-agent**; otherwise, perform the performance-engineer role inline in this session (GAP_MESSAGES.ladderFallback explains why; also the depth-1 inline rule's outcome on a refused spawn). Either way, it runs with:
+FR-HM21 levels 3-4 (Capability Ladder, `${CLAUDE_PLUGIN_ROOT}/docs/capability-ladder.md`): if a tool named `Agent`, `Task`, `task`, `spawn_agent`, or `delegate_task` is in your tool list, invoke the **Performance Engineer sub-agent**; otherwise, perform the performance-engineer role inline in this session (GAP_MESSAGES.ladderFallback explains why; also the depth-1 inline rule's outcome on a refused spawn). Either way, it runs with:
 
 - The audit scope
 - The URL for frontend analysis (if provided)

@@ -83,8 +83,9 @@ const DELEGATING_AGENTS = ['tech-lead', 'lead-frontend-engineer', 'multi-model-r
 // Task 7's D15 fallback) or is out of this task's scope
 // (multi-model-review-orchestrator: sonnet, no effort pin).
 const EXPECTED_EFFORT: Record<string, string> = {
-  'product-manager': 'high',
-  architect: 'high',
+  // ADR-001 amendment 2026-12-30: the owner moved these two to medium.
+  'product-manager': 'medium',
+  architect: 'medium',
   'sre-agent': 'high',
   'ux-researcher': 'high',
   'code-reviewer': 'medium',
@@ -262,6 +263,16 @@ describe('Task 28 (FR-HM14 PR-A, D10): agent description + tools allowlist front
       const description = extractFrontmatterDescription(content);
       expect(wrapperDescription(readSkill(slug))).toBe(description);
     });
+  });
+
+  it('every review adapter has the same turn cap and skips project instructions', () => {
+    const adapters = agentSlugs.filter((slug) => slug.endsWith('-review-prompter'));
+    expect(adapters).toHaveLength(8);
+    for (const slug of adapters) {
+      const block = frontmatterBlock(readAgent(slug));
+      expect(block, `${slug}.md`).toMatch(/^maxTurns: 20$/m);
+      expect(block, `${slug}.md`).toMatch(/^omitClaudeMd: true$/m);
+    }
   });
 
   it('Task 30: EXPECTED_EFFORT keys are all real agent slugs (typo guard)', () => {

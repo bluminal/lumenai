@@ -164,7 +164,7 @@ Narrow-scope agents that let expensive Opus/Sonnet agents delegate mechanical wo
 | Command | Purpose | Agents Orchestrated |
 |---------|---------|-------------------|
 | `init` | Initialize project configuration and directories. During first-run, delegates the "Configure Multi-Model Review (optional)" sub-step to `/synthex:configure-multi-model` per FR-UO3. | — |
-| `configure-multi-model` | Re-runnable wizard for the `multi_model_review` config block. Detects installed CLIs, runs auth checks, surfaces 3 options (Enable with detected / Enable later / Skip), and shows FR-MR27 data-transmission warning. Idempotent — re-entering when already enabled offers Re-run / Reset to disabled / Leave as-is. | — |
+| `configure-multi-model` | Re-runnable wizard for the `multi_model_review` config block. Detects installed CLIs, runs auth checks, surfaces 4 options (Enable with detected / Enable later / Skip / Keep off in this project), and shows FR-MR27 data-transmission warning. Idempotent — re-entering when already enabled offers Re-run / Reset to disabled / Leave as-is. | — |
 | `dismiss-upgrade-nudge` | Silence the SessionStart upgrade nudge for this project by writing `dismissed: true` to `.synthex/state.json`. Idempotent; no arguments. | — |
 | `loop` | Generic native-looping primitive. Loops an arbitrary prompt (literal `--prompt` or `--prompt-file <path>`) until the completion promise is emitted or `--max-iterations` is reached. Per-session state at `.synthex/loops/<loop-id>.json`; supports `--resume <id>` / `--resume-last`. | — |
 | `list-loops` | Enumerate running and recent terminal-status loops in `.synthex/loops/`. Read-only. Output format: `RUNNING (N)` + `COMPLETED (M)` blocks sorted by recency. | — |
@@ -189,6 +189,8 @@ Narrow-scope agents that let expensive Opus/Sonnet agents delegate mechanical wo
 See `docs/agent-interactions.md` for the complete interaction map and `docs/research-sources.md` for the research behind each agent's design.
 
 ### Pool Routing (standing review pools)
+
+> Standing review pools will be removed in the next major version. The four pool commands print a notice; do not build new features on pools.
 
 When a standing review pool is running (started via `/synthex:start-review-team`), `/review-code` and `/performance-audit` automatically route to it instead of invoking the default single-model reviewer sequence. Pool routing requires `standing_pools.enabled: true` in `.synthex/config.yaml` (a project still on `.synthex-plus/config.yaml` keeps working for one major version — see `docs/migrations/synthex-plus.md`). See `docs/specs/multi-model-teams/` for full pool specifications (architecture, lifecycle, routing rules, and recovery).
 
@@ -231,7 +233,7 @@ Run the `init` command to create the configuration file and document directories
 ```
 
 This creates:
-- `.synthex/config.yaml` — Project configuration (copied from `plugins/synthex/config/defaults.yaml`)
+- `.synthex/config.yaml` — Project configuration (a short starter from `plugins/synthex/config/project-template.yaml`; it sets nothing except the detected commit convention and what the user picks during `init`)
 - `docs/reqs/` — Product requirements directory
 - `docs/plans/` — Implementation plans directory
 - `docs/specs/` — Technical specifications directory
@@ -272,7 +274,7 @@ See `plugins/synthex/config/defaults.yaml` for the full reference. Key settings:
 | `implementation_plan.reviewers` | architect, design-system-agent, tech-lead | Sub-agents that review draft implementation plans |
 | `implementation_plan.concurrent_tasks` | 3 | Max parallelizable tasks per milestone in the plan |
 | `implementation_plan.review_loops.max_cycles` | 3 | Per-command override (higher for high-stakes plans) |
-| `code_review.engine` | `prose` | FR-HM16 workflow review engine (Claude Code only, opt-in); `workflow` only takes effect with a `Workflow` tool in the caller's tool list (capability-ladder level 2, `docs/standing-pool-routing.md`) |
+| `code_review.engine` | `prose` | FR-HM16 workflow review engine (Claude Code only, opt-in); `workflow` only takes effect with a `Workflow` tool in the caller's tool list (capability-ladder level 2, `docs/capability-ladder.md`) |
 | `code_review.reviewers` | code-reviewer, security-reviewer | Reviewers for `review-code`. An entry may be `- prompt: <path>` pointing at a project prompt file instead of an agent name (`plugins/synthex/docs/prompt-file-reviewers.md`) |
 | `code_review.max_diff_lines` | 300 | Warn when diff exceeds this size |
 | `code_review.spec_paths` | `[docs/specs]` | Specifications for compliance checking |

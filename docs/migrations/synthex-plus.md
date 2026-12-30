@@ -1,5 +1,8 @@
 # Migrating off Synthex Plus
 
+> **Standing review pools will be removed in the next major version.** Reviews keep working without them: `/synthex:review-code` and `/synthex:performance-audit` start fresh reviewers each time. If you rely on pools, please [open an issue](https://github.com/bluminal/lumenai/issues).
+> If you only came for the pools, you can skip moving their settings and just stop using them.
+
 **Synthex Plus is deprecated.** Its standing-review-pool capability — the pool
 commands, pool agents, templates, docs, capability ladder, and lifecycle
 hooks — has been folded into `synthex` itself. There is nothing left that

@@ -1,0 +1,8 @@
+# Synthex project settings, shared by everyone who works in this repo.
+#
+# Add only what this project should change. Anything not set here comes from
+# your personal settings (~/.config/synthex/config.yaml), then from Synthex's
+# own defaults. A value set here wins over personal settings.
+#
+# Every setting and its default:
+# https://github.com/bluminal/lumenai/blob/main/plugins/synthex/config/defaults.yaml

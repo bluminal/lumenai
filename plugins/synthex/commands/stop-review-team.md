@@ -12,6 +12,8 @@ Gracefully shuts down one or all standing review pools. Sends a shutdown signal 
 
 ## Workflow
 
+Before the first step, print this notice once, then continue: "Standing review pools will be removed in the next major version of Synthex. Reviews keep working without them: /synthex:review-code and /synthex:performance-audit start fresh reviewers each time. If you rely on pools, please say so at https://github.com/bluminal/lumenai/issues."
+
 ### 0. Host Capability Gate (D11, FR-HM24)
 
 If `SendMessage` and `ListAgents` are both in your tool list, continue to Step 1 below; otherwise, print the following verbatim and stop — do not perform any further steps: "Standing review pools require Agent Teams (the SendMessage and ListAgents tools); this host does not expose them, so pool commands are unavailable here -- use /synthex:review-code or /synthex:performance-audit for sequential review instead."

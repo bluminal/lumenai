@@ -16,7 +16,7 @@ Create a Request for Comments (RFC) document for a significant technical proposa
 
 ### Model Resolution
 
-Each spawned agent's model and effort resolve in this order: `--profile` flag > `models.agents.<name>` > `models.profile` delta > the agent's own frontmatter (FR-HM15, D29). On Claude Code, the resolved values are applied via the Agent tool's per-call `model` override; on every other host, `models`/`hosts.<harness>.models` are advisory only — applied where the host supports per-subagent model selection, otherwise ignored. Standing-pool routing is unaffected: pools never re-spawn, so a profile change reaches only newly spawned agents.
+Each spawned agent's model and effort resolve in this order: `--profile` flag > `models.agents.<name>` > `models.profile` delta > the agent's own frontmatter (FR-HM15, D29). On Claude Code, pass resolved values as the Agent tool's per-call `model` and `effort` parameters; on every other host, `models`/`hosts.<harness>.models` are advisory only — applied where the host supports per-subagent model selection, otherwise ignored. Standing-pool routing is unaffected: pools never re-spawn, so a profile change reaches only newly spawned agents.
 
 ## Core Responsibilities
 
@@ -70,7 +70,11 @@ Invoke the **Architect sub-agent** to lead an interactive RFC creation session. 
 - The project's existing specs, ADRs, and previous RFCs for technical context
 - The project's `CLAUDE.md` for conventions
 
-The Architect conducts an interactive session:
+**Architect launch rule:** start every Architect as a NEW sub-agent in the foreground (`run_in_background: false`), never by resuming an earlier one. A resumed Architect answers in the background, and the rest of this command then runs on the session's own model. Give it the material above, the current RFC draft if there is one, and all questions and answers so far.
+
+A sub-agent can't ask the user. Tell the Architect to end its turn with a `## Questions for the User` section when it needs an answer: 3-5 questions, each with 2-4 short options and its recommendation. YOU ask them with the question tool (`AskUserQuestion` on Claude Code), in plain text only when the host has no such tool, then launch a new Architect with the answers. Repeat until it returns no questions. Never answer them yourself.
+
+Through these questions, the Architect takes the user through:
 
 1. **Problem statement** — What technical problem are we solving? Why now?
 2. **Proposed solution** — Detailed technical design with diagrams (Mermaid), data models, API contracts, and component interactions
@@ -109,7 +113,7 @@ The consolidator preserves CRITICAL/HIGH findings regardless of severity floor a
 
 **Step 5c: Address Findings**
 
-The Architect addresses all CRITICAL and HIGH findings (per `review_loops.min_severity_to_address`), revising the RFC as needed. MEDIUM and LOW findings may be addressed at the Architect's discretion.
+Launch a new Architect (launch rule, Step 4) with the consolidated findings. It addresses all CRITICAL and HIGH findings (per `review_loops.min_severity_to_address`), revising the RFC as needed. MEDIUM and LOW findings may be addressed at the Architect's discretion.
 
 **Step 5d: Check Exit Conditions**
 

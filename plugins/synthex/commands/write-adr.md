@@ -1,6 +1,6 @@
 ---
 model: opus
-effort: xhigh
+effort: high
 ---
 
 # Write ADR
@@ -48,7 +48,11 @@ Invoke the **Architect sub-agent** in ADR authoring mode. Provide:
 - The project's existing ADR directory (so the Architect can reference related past decisions)
 - The project's `CLAUDE.md` and any existing specs for technical context
 
-The Architect will conduct an interactive session with the user:
+**Architect launch rule:** start every Architect as a NEW sub-agent in the foreground (`run_in_background: false`), never by resuming an earlier one. A resumed Architect answers in the background, and the rest of this command then runs on the session's own model. Give it the material above and all questions and answers so far.
+
+A sub-agent can't ask the user. Tell the Architect to end its turn with a `## Questions for the User` section when it needs an answer: 3-5 questions, each with 2-4 short options and its recommendation. YOU ask them with the question tool (`AskUserQuestion` on Claude Code), in plain text only when the host has no such tool, then launch a new Architect with the answers. Repeat until it returns no questions. Never answer them yourself.
+
+Through these questions, the Architect takes the user through:
 
 1. **Clarify the decision context** — What problem are we solving? What constraints exist? What triggered this decision?
 2. **Explore alternatives** — At minimum, enumerate 2-3 genuine alternatives (including "do nothing" where applicable). For each: describe the approach, list pros/cons, and assess trade-offs.

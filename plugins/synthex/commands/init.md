@@ -29,8 +29,36 @@ Set up the Synthex plugin configuration for a project. This command scaffolds th
 
 Check if `@{config_path}` already exists.
 
-- **If it exists:** Inform the user that a configuration already exists. Ask if they want to review it, reset it to defaults, or leave it as-is.
 - **If it doesn't exist:** Proceed to create it.
+- **If it exists:** Do Step 1a first. If the user answered its question, go to Step 2. Otherwise inform them that a configuration already exists and ask if they want to review it, reset it to defaults (the old file is saved as a backup), or leave its settings as they are.
+  **Before a reset,** look for lines in the file that switch multi-model review off (`enabled: false` anywhere under `multi_model_review`, or `default_multi_model: false` under `standing_pools`). If there are any, ask the "Keep it off?" question from Step 1a first. If the user keeps it off, put those lines back right after Step 2.
+
+#### 1a. Offer to Clean Up an Old Copy of the Defaults
+
+Older versions of `init` copied every default into the project. Those copies override the personal settings of everyone who works in it and freeze old model choices. Updating the plugin does not repair such a file; this step does.
+
+Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/clean-config.mjs" "@{config_path}"` as ONE Bash call. It only lists and changes nothing. On other hosts (Codex, Gemini CLI, OpenCode, Grok, Hermes), or if `${CLAUDE_PLUGIN_ROOT}` is empty, use the installed plugin root: `plugin_root` from `.synthex/state.json`, else the directory two levels above the wrapper you were loaded from.
+
+- **Output starts with `Nothing to clean up`:** ask Step 1's question.
+- **It fails, or there is no shell or no Node:** say in one line that the clean-up check could not run and why, change nothing, and ask Step 1's question. Never clean the file by hand.
+- **Otherwise:** print the output verbatim, then use `AskUserQuestion`:
+
+> **This project's config is an old copy of Synthex's defaults. Clean it up?**
+>
+> A backup is saved next to the file first.
+>
+> 1. **Clean up** — remove the lines listed under "same as today's default" and "old default". Everything under "stays" is kept.
+> 2. **Clean up, but keep some** — the same, except for the settings or sections you name.
+> 3. **Leave it** — change nothing.
+
+If the user chose 1 or 2 and the output has a `MULTI-MODEL REVIEW OFF` part, ask about it separately, because a copied "off" looks the same as a chosen one:
+
+> **Multi-model review is switched off in this config. Keep it off?**
+>
+> 1. **Keep it off** — reviews in this project don't send code to outside tools, unless someone asks for it with `--multi-model` or a multi-model pool.
+> 2. **Remove the "off" lines** — personal settings decide. If yours or a teammate's turn multi-model review on, reviews here can send code to those outside tools.
+
+Then run the same command once more with `--apply`, plus `--keep <key>,<key>` for what the user wants to keep (a section name such as `worktrees` covers all of it), plus `--drop-multi-model-off` only if they chose to remove the "off" lines. Print its output verbatim. If it says a name is not in the file, ask the user which setting they meant. Without a clear answer, do not run `--apply`.
 
 ### 2. Create Configuration File
 
@@ -38,13 +66,13 @@ Run `plugins/synthex/scripts/init-scaffold.sh` (resolved from the installed plug
 
 The script (FR-HM26) does the mechanical work this step and Step 8 used to describe by hand, in one call:
 
-- Copies the plugin's `config/defaults.yaml` to `@{config_path}` (default `.synthex/config.yaml`) byte-for-byte — no transformation. **Idempotent:** an existing config file is left untouched by this call. If Step 1's "reset to defaults" choice was picked, re-run with a trailing `--force` to overwrite it.
+- Writes the short starter file `config/project-template.yaml` to `@{config_path}` (default `.synthex/config.yaml`). The starter sets nothing: every setting keeps coming from the user's personal settings, then from the plugin's defaults. **Idempotent:** an existing config file is not replaced by this call. If Step 1's "reset to defaults" choice was picked, add a trailing `--force`: the old file is saved as `<config_path>.bak` and then replaced.
 - Creates the standard document directories from Step 8 if they don't already exist.
-- FR-HM27 (D24): samples up to 50 commits (`git log`) and writes the majority-vote result to `git.commit_convention` in `@{config_path}` (one of `conventional`, `issue-key`, `gitmoji`, `plain`, or `auto` when no pattern reaches a 60% majority). Prints `Detected commit convention: <value> (from <N> commits)`. This runs on every invocation (not gated by idempotency), so re-running `init` re-samples history. The `scripts/commit-lint.sh` `PreToolUse` hook only lints when this key is explicitly `conventional`.
+- FR-HM27 (D24): samples up to 50 commits (`git log`) and records the majority-vote result as `git.commit_convention` in `@{config_path}` (one of `conventional`, `issue-key`, `gitmoji`, `plain`, or `auto` when no pattern reaches a 60% majority; `auto` is never added to the starter, because it is already the default). Prints `Detected commit convention: <value> (from <N> commits)`. This runs on every invocation (not gated by idempotency), but it only adds a missing value to a file `init` created: a value that is already there stays, `auto` included, and the script prints `Kept git.commit_convention: <value>`. The `scripts/commit-lint.sh` `PreToolUse` hook only lints when this key is explicitly `conventional`.
 
-It checks writability before writing and exits non-zero with a clear message if a target directory can't be written to (e.g. a read-only sandbox). Print its stdout/stderr to the user verbatim — it reports exactly what it created. The plugin's `config/defaults.yaml` stays read-only; the script never writes to it, and never takes it as anything but a read source.
+It checks writability before writing and exits non-zero with a clear message if a target directory can't be written to (e.g. a read-only sandbox). Print its stdout/stderr to the user verbatim — it reports exactly what it created. The plugin's own `config/` files stay read-only.
 
-**Fallback (no shell tool, or the script is missing):** use the **Read** tool to load the plugin's `config/defaults.yaml` and the **Write** tool to create `@{config_path}` (skip it if the file exists, unless "reset to defaults" was chosen), then create the Step 8 directories. For the commit-convention detection, read up to 50 subjects from `git log` (whatever tool the host offers for running `git`), classify each against Conventional Commits (`^(feat|fix|perf|refactor|revert|build|ci|chore|docs|style|test)(\([^)]+\))?!?:`), an issue-key prefix (e.g. `PROJ-1234: ...` or `[PROJ-1234] ...`), or a gitmoji shortcode (`^:[a-z0-9_+-]+:`); if one category reaches 60% or more, write that value to `git.commit_convention`, otherwise write `auto`. Print the same `Detected commit convention: <value> (from <N> commits)` line. **Do NOT use `cp`, `cat >`, `sed -i`, `tee`, or any shell command that takes the defaults path as an argument**: Claude Code's permission engine flags both paths of `cp`, and an argument-order slip could overwrite the plugin's template.
+**Fallback (no shell tool, or the script is missing):** use the **Read** tool to load the plugin's `config/project-template.yaml` and the **Write** tool to create `@{config_path}` with that content (skip it if the file exists, unless "reset to defaults" was chosen; in that case first write the old content to `<config_path>.bak`, or `.bak.1`, `.bak.2` and so on if that name is taken), then create the Step 8 directories. Never copy `config/defaults.yaml` into the project: copied defaults switch off the user's personal settings. For the commit-convention detection, read up to 50 subjects from `git log` (whatever tool the host offers for running `git`), classify each against Conventional Commits (`^(feat|fix|perf|refactor|revert|build|ci|chore|docs|style|test)(\([^)]+\))?!?:`), an issue-key prefix (e.g. `PROJ-1234: ...` or `[PROJ-1234] ...`), or a gitmoji shortcode (`^:[a-z0-9_+-]+:`); if one category reaches 60% or more, write that value to `git.commit_convention` (only by adding the `git:` block when it is missing; never change a value that is already there), otherwise write nothing. Print the same `Detected commit convention: <value> (from <N> commits)` line. **Do NOT use `cp`, `cat >`, `sed -i`, `tee`, or any shell command that takes the template path as an argument**: Claude Code's permission engine flags both paths of `cp`, and an argument-order slip could overwrite the plugin's template.
 
 #### 2a. Detect and Write Project Facts
 
@@ -52,7 +80,7 @@ FR-HM29 (D12): detect the four project facts below and write them to `.synthex/f
 
 | Fact | Anchor | Freshness rule | How to detect |
 |------|--------|-----------------|----------------|
-| `commit_convention` | `#commit-convention` | Re-verify when HEAD has moved more than 50 commits past `recorded_sha` | Read the `git.commit_convention` value Step 2 just wrote to `@{config_path}` (FR-HM27) |
+| `commit_convention` | `#commit-convention` | Re-verify when HEAD has moved more than 50 commits past `recorded_sha` | Use the value from Step 2's `Kept git.commit_convention:` line if there is one, else from its `Detected commit convention:` line (FR-HM27) |
 | `test_runner` (+ coverage command) | `#test-runner` | Re-verify when `package.json` or `pytest.ini` mtime is newer than `recorded_at` | Inspect `package.json` scripts/devDependencies, `pytest.ini`, `vitest.config.*`, `jest.config.*` |
 | `frontend_framework` | `#frontend-framework` | Same rule as `test_runner` | Inspect `package.json` dependencies for React/Vue/Angular/Svelte, or `@docs/specs/frontend.md` |
 | `spec_index` (path glob to spec file map) | `#spec-index` | Re-verify when `docs/specs` mtime is newer than `recorded_at` | Glob `docs/specs/**/*.md` and record a path → title map |
@@ -129,7 +157,7 @@ Use the `AskUserQuestion` tool to present the options. The question should be fo
 >
 > 1. **Yolo ({cpus})** — All CPUs, maximum parallelism
 > 2. **Aggressive ({aggressive_value})** — 75% of CPUs, leaves headroom
-> 3. **Default (3)** — Conservative, works on any machine
+> 3. **Default (3)** — Conservative, works on any machine. If you set a number in your personal settings, that one stays
 >
 > Or type a custom number.
 
@@ -149,13 +177,29 @@ The response **must** resolve to a positive integer. Apply these rules:
 
 #### 3e. Update the Config File
 
-Replace **both** `concurrent_tasks` values in the config file at `@{config_path}`:
+Set **both** `concurrent_tasks` values in the config file at `@{config_path}`:
 - `implementation_plan.concurrent_tasks` — set to the chosen value
 - `next_priority.concurrent_tasks` — set to the chosen value
 
+If the user chose **Default** and the file has neither key, write nothing: 3 is already the default, and writing it would override personal settings.
+
+Otherwise, if the file already has the key, change its value. If it has the block but not the key, add the key to that block. If the block is missing (the normal case in a new project), add it at the end of the file:
+
+```yaml
+implementation_plan:
+  concurrent_tasks: <chosen value>
+
+next_priority:
+  concurrent_tasks: <chosen value>
+```
+
+Never add a second block with the same name, and add no other settings: anything written here overrides the personal settings of everyone who works in this project.
+
 ### 4. Configure Multi-Model Review (optional)
 
-Delegate to the `/synthex:configure-multi-model` wizard at `plugins/synthex/commands/configure-multi-model.md`. Read that file and follow Steps 1a–1d (Detection Scan, Surface Three Options, Data-Transmission Warning, Apply the Chosen Option) inline as part of `init`. Skip Step 0 (re-entry check) — `init` always invokes the wizard in fresh-configuration mode.
+Skip this step if the user chose "Keep it off" in Step 1 or 1a.
+
+Delegate to the `/synthex:configure-multi-model` wizard at `plugins/synthex/commands/configure-multi-model.md`. Read that file and follow Steps 1a–1d (Detection Scan, Surface the Options, Data-Transmission Warning, Apply the Chosen Option) inline as part of `init`. Skip Step 0 (re-entry check) — `init` always invokes the wizard in fresh-configuration mode.
 
 ### 5. Update .gitignore
 
@@ -272,10 +316,10 @@ Available commands:
   /performance-audit           — Full-stack performance analysis
 
 Configuration guide:
-  - Add reviewers:    Add entries to implementation_plan.reviewers
-  - Remove reviewers: Set enabled: false on any default reviewer
+  - Add reviewers:    List all reviewers you want under implementation_plan.reviewers
+  - Remove reviewers: List the reviewers to keep; a reviewers list replaces the default list
   - Adjust rigor:     Change review_loops.max_cycles or review_loops.min_severity_to_address
-  - Full reference:   See .synthex/config.yaml for all settings
+  - Full reference:   https://github.com/bluminal/lumenai/blob/main/plugins/synthex/config/defaults.yaml
 ```
 
 ## Configuration Overview
@@ -316,8 +360,14 @@ implementation_plan:
 ```yaml
 implementation_plan:
   reviewers:
+    - agent: architect
+      enabled: true
+      focus: "Technical architecture, feasibility, NFR coverage"
     - agent: design-system-agent
       enabled: false
+    - agent: tech-lead
+      enabled: true
+      focus: "Task clarity, acceptance criteria, parallelizability"
 ```
 
 ### Review Rigor
@@ -345,5 +395,5 @@ implementation_plan:
 The Synthex uses a **convention over configuration** approach:
 
 - **Without a config file:** All commands and agents use sensible embedded defaults. Everything works out of the box.
-- **With a config file:** Projects can override specific settings. Only include what you want to change — unspecified values use defaults.
+- **With a config file:** Projects can override specific settings. Only include what you want to change — unspecified values use your personal settings, then the defaults.
 - **Config lives in the repo:** `.synthex/config.yaml` is a project file, version-controlled alongside code, so the team shares the same configuration.

@@ -5,6 +5,72 @@ All notable changes to LumenAI and its plugins are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [synthex 2.12.0] - 2026-12-30
+
+### Added
+
+- (synthex) announce the removal of standing review pools
+- (synthex) test the merged result in next-priority
+
+### Fixed
+
+- (synthex) add criteria types to the product manager's plan template
+- (synthex) keep plan writing on its own model
+- (synthex) run the sandbox step only when an outside tool takes part
+- (synthex) offer to remove copied defaults from existing configs
+- (synthex) stop init from copying every default into the project
+- (synthex) correct the LOW verdict and stop inventing similarity scores
+- (synthex) cap turns and skip project instructions in two adapters
+- (synthex) correct the Haiku model name for OpenCode
+
+### Changed
+
+- (synthex) correct the cost of the model switch in the repeat comparison
+- (synthex) results of the Opus/Sonnet repeat comparison
+- (synthex) move critical rules to the top of two more commands
+- (synthex) move the agent-launch rules to their own doc
+- (synthex) stop the Cursor runner test from flooding the machine
+- (synthex) move critical rules to the top of two commands
+- (synthex) amend the repeat-comparison design after pair 1
+- (synthex) pre-register the Opus/Sonnet repeat comparison
+
+## [synthex 2.11.0] - 2026-12-30
+
+### Added
+
+- (synthex) lint the plan's Target State by Milestone diagram
+- (synthex) add current and target-state diagrams to the PRD and plan
+
+### Fixed
+
+- (synthex) tighten the Target State by Milestone diagram checks
+- (synthex) lint plans with Windows line endings
+
+### Changed
+
+- (synthex) match PRD headings by name, not number, in PM-B1
+- (synthex) pin the system-change diagram convention
+
+## [synthex 2.10.0] - 2026-12-30
+
+### Added
+
+- (synthex) economy profile runs product-manager and architect on Sonnet at high
+- (synthex) run product-manager and architect at medium effort, write-adr at high
+- (synthex) drop Fable from the premium profile and apply profile effort
+
+### Changed
+
+- (synthex) record the effort decisions and the real-project Opus/Sonnet check
+- (synthex) trim the Model Resolution sentence to fit next-priority's byte budget
+- (synthex) add tier-sweep cases and runner for Opus and Fable users
+
+## [synthex 2.9.0] - 2026-12-07
+
+### Added
+
+- (synthex) add --allow-skip to /synthex:next-priority
+
 ## [synthex 2.8.0] - 2026-11-19
 
 ### Added

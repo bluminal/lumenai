@@ -473,3 +473,29 @@ describe('Task 17: emphasis scaffolding diet (FR-HM8)', () => {
     });
   });
 });
+
+// ---------------------------------------------------------------------------
+// write-adr / write-rfc: who asks the user, and how the Architect is started.
+// A resumed sub-agent answers in the background, which ends the command's turn
+// and moves the rest of it to the session's own model.
+// ---------------------------------------------------------------------------
+
+describe.each(['write-adr.md', 'write-rfc.md'])('%s: Architect launch rules', (file) => {
+  const content = readFileSync(join(COMMANDS_DIR, file), 'utf8');
+
+  it('the command asks the user with the question tool, plain text only without one', () => {
+    expect(content).toMatch(/YOU ask them with the question tool \(`AskUserQuestion` on Claude Code\)/);
+    expect(content).toMatch(/plain text only when the host has no such tool/);
+  });
+
+  it('every Architect is a new, foreground sub-agent', () => {
+    expect(content).toMatch(/NEW sub-agent in the foreground \(`run_in_background: false`\), never by resuming/);
+    expect(content).toContain('all questions and answers so far');
+  });
+});
+
+it('write-rfc.md: the Architect that revises after a review is a new one too', () => {
+  const content = readFileSync(join(COMMANDS_DIR, 'write-rfc.md'), 'utf8');
+  const step = content.slice(content.indexOf('**Step 5c'), content.indexOf('**Step 5d'));
+  expect(step).toMatch(/new Architect \(launch rule, Step 4\)/);
+});

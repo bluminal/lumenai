@@ -24,7 +24,7 @@
  *
  * This suite validates every Task 49 [T] acceptance criterion:
  *   - Levels 1, 3, and 4 are documented in
- *     plugins/synthex/docs/standing-pool-routing.md and match FR-HM21.
+ *     plugins/synthex/docs/capability-ladder.md and match FR-HM21.
  *   - Neither routing doc names a host or uses the bare word "Workflows".
  *   - review-code-routing.test.ts and performance-audit-routing.test.ts
  *     were extended with ladder coverage (Task 49 also added assertions
@@ -59,26 +59,22 @@ const docsRoot = join(repoRoot, 'plugins', 'synthex', 'docs');
 const commandsRoot = join(repoRoot, 'plugins', 'synthex', 'commands');
 const schemasRoot = join(repoRoot, 'tests', 'schemas');
 
+const LADDER_DOC_PATH = join(docsRoot, 'capability-ladder.md');
 const ROUTING_DOC_PATH = join(docsRoot, 'standing-pool-routing.md');
 const PERF_ROUTING_DOC_PATH = join(docsRoot, 'standing-pool-routing-performance-audit.md');
 
+const ladderDoc = readFileSync(LADDER_DOC_PATH, 'utf8');
 const routingDoc = readFileSync(ROUTING_DOC_PATH, 'utf8');
 const perfRoutingDoc = readFileSync(PERF_ROUTING_DOC_PATH, 'utf8');
 
 const HOST_NAMES = ['Codex', 'Gemini', 'OpenCode', 'Grok', 'Hermes', 'Claude Code'];
 
-function ladderSection(doc: string): string {
-  const start = doc.indexOf('## Capability Ladder (FR-HM21)');
-  expect(start).toBeGreaterThan(-1);
-  return doc.slice(start);
-}
-
 describe('Task 49 (FR-HM21, D22): capability-ladder.test.ts', () => {
-  describe('standing-pool-routing.md documents the ladder', () => {
-    const section = ladderSection(routingDoc);
+  describe('capability-ladder.md documents the ladder', () => {
+    const section = ladderDoc;
 
     it('has the Capability Ladder (FR-HM21) heading', () => {
-      expect(routingDoc).toMatch(/^## Capability Ladder \(FR-HM21\)/m);
+      expect(ladderDoc).toMatch(/^# Capability Ladder \(FR-HM21\)/m);
     });
 
     it('level 1 (pool routing) requires SendMessage, ListAgents, and standing_pools.enabled', () => {
@@ -192,8 +188,9 @@ describe('Task 49 (FR-HM21, D22): capability-ladder.test.ts', () => {
     });
   });
 
-  describe('no host names or bare "Workflows" in either routing doc', () => {
+  describe('no host names or bare "Workflows" in the ladder doc or either routing doc', () => {
     it.each([
+      ['capability-ladder.md', ladderDoc],
       ['standing-pool-routing.md', routingDoc],
       ['standing-pool-routing-performance-audit.md', perfRoutingDoc],
     ])('%s never names a host', (_name, doc) => {
@@ -203,6 +200,7 @@ describe('Task 49 (FR-HM21, D22): capability-ladder.test.ts', () => {
     });
 
     it.each([
+      ['capability-ladder.md', ladderDoc],
       ['standing-pool-routing.md', routingDoc],
       ['standing-pool-routing-performance-audit.md', perfRoutingDoc],
     ])('%s never uses the bare word "Workflows"', (_name, doc) => {
@@ -210,10 +208,19 @@ describe('Task 49 (FR-HM21, D22): capability-ladder.test.ts', () => {
     });
   });
 
-  describe('performance-audit-routing doc points at the canonical ladder', () => {
-    it('cross-references the Capability Ladder section rather than duplicating it', () => {
-      expect(perfRoutingDoc).toMatch(/## Capability Ladder \(FR-HM21\)/);
-      expect(perfRoutingDoc).toContain('docs/standing-pool-routing.md');
+  describe('the launch rules live outside the pool docs, which will be removed', () => {
+    it.each([
+      ['standing-pool-routing.md', routingDoc],
+      ['standing-pool-routing-performance-audit.md', perfRoutingDoc],
+    ])('%s points at the ladder instead of holding it', (_name, doc) => {
+      expect(doc).toContain('docs/capability-ladder.md');
+      expect(doc).not.toMatch(/\*\*Parallel subagent fan-out\.\*\*/);
+    });
+
+    it.each(['review-code.md', 'performance-audit.md'])('%s Step 4 points at the ladder doc', (command) => {
+      expect(readFileSync(join(commandsRoot, command), 'utf8')).toContain(
+        'FR-HM21 levels 3-4 (Capability Ladder, `${CLAUDE_PLUGIN_ROOT}/docs/capability-ladder.md`)',
+      );
     });
   });
 
@@ -264,7 +271,7 @@ describe('Task 49 (FR-HM21, D22): capability-ladder.test.ts', () => {
     it("review-code.md's pointer to the capability ladder reads as a guard, not an invitation to call Workflow", () => {
       expect(reviewCode).toMatch(/never call `workflow` unless/i);
       expect(reviewCode).toContain('capability ladder');
-      expect(reviewCode).toContain('docs/standing-pool-routing.md');
+      expect(reviewCode).toContain('docs/capability-ladder.md');
     });
   });
 
@@ -318,8 +325,8 @@ describe('Task 49 (FR-HM21, D22): capability-ladder.test.ts', () => {
       }
     });
 
-    it('standing-pool-routing.md prints GAP_MESSAGES.ladderFallback verbatim at level 4', () => {
-      expect(routingDoc).toContain(GAP_MESSAGES.ladderFallback);
+    it('capability-ladder.md prints GAP_MESSAGES.ladderFallback verbatim at level 4', () => {
+      expect(ladderDoc).toContain(GAP_MESSAGES.ladderFallback);
     });
   });
 
@@ -340,8 +347,8 @@ describe('Task 49 (FR-HM21, D22): capability-ladder.test.ts', () => {
       expect(GAP_MESSAGES.engineFallback).toContain('Workflow');
     });
 
-    it('standing-pool-routing.md prints GAP_MESSAGES.engineFallback verbatim at level 2', () => {
-      expect(routingDoc).toContain(GAP_MESSAGES.engineFallback);
+    it('capability-ladder.md prints GAP_MESSAGES.engineFallback verbatim at level 2', () => {
+      expect(ladderDoc).toContain(GAP_MESSAGES.engineFallback);
     });
   });
 });

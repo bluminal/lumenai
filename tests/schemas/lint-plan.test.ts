@@ -13,7 +13,7 @@
  * share, across every real plan in docs/plans/ (including
  * docs/plans/harness-modernization.md itself) plus any `# Implementation
  * Plan:`-shaped fixture under tests/fixtures/. See lint-plan.mjs's header
- * comment for the 14 numbered reconciliation decisions this test file
+ * comment for the 15 numbered reconciliation decisions this test file
  * assumes.
  *
  * "Agreement" is checked at two levels:
@@ -450,5 +450,116 @@ describe('plan-linter retirement (FR-HM26, Task 45)', () => {
   // cursor-review-prompter (28).
   it('[T] agent count reflects the retirement (upper bound)', () => {
     expect(AGENT_COUNT).toBeLessThanOrEqual(28);
+  });
+});
+
+describe('lint-plan.mjs — Target State by Milestone (reconciliation decision #15)', () => {
+  const diagram = (body: string) =>
+    ['## Target State by Milestone', '```mermaid', 'graph LR', body, '```', ''].join('\n');
+
+  function withDiagram(body: string): string {
+    return withPlan(
+      [
+        '| # | Task | Complexity | Dependencies | Status |',
+        '|---|------|-----------|--------------|--------|',
+        '| 1 | Do the thing | S | None | pending |',
+        '',
+        '**Task 1 Acceptance Criteria:** `[T]` Ships the gateway.',
+        '',
+        '**Parallelizable:** None.',
+        '**Milestone Value:** Ships the thing.',
+      ].join('\n'),
+    ).replace('## Decisions', `${diagram(body)}## Decisions`);
+  }
+
+  it('[T] accepts attribution labels naming a milestone the plan defines', () => {
+    const report = lintText(withDiagram('  A[Client] --> G["Gateway (M1.1)"]'));
+    expect(report.findings.filter((f) => f.location.includes('Target State'))).toEqual([]);
+  });
+
+  it('[T] flags a progress marker on a milestone label (HIGH)', () => {
+    const report = lintText(withDiagram('  A[Client] --> G["Gateway (M1.1 shipped)"]'));
+    expect(report.findings.some((f) => f.severity === 'HIGH' && f.title.includes('Progress marker'))).toBe(true);
+  });
+
+  it('[T] flags a label naming a milestone the plan does not contain (HIGH)', () => {
+    const report = lintText(withDiagram('  A[Client] --> G["Gateway (M9.9)"]'));
+    expect(
+      report.findings.some((f) => f.severity === 'HIGH' && f.title.includes('which this plan does not contain')),
+    ).toBe(true);
+  });
+
+  it('[T] flags unquoted parentheses, which mermaid rejects outright (HIGH)', () => {
+    const report = lintText(withDiagram('  A[Client] --> G[Gateway (M1.1)]'));
+    expect(report.findings.some((f) => f.severity === 'HIGH' && f.title.includes('Unquoted parentheses'))).toBe(true);
+  });
+
+  it('[T] flags a non-mermaid Target State section (HIGH)', () => {
+    const text = withPlan('**Parallelizable:** None.\n**Milestone Value:** Ships it.').replace(
+      '## Decisions',
+      '## Target State by Milestone\nProse instead of a diagram.\n\n## Decisions',
+    );
+    expect(lintText(text).findings.some((f) => f.severity === 'HIGH' && f.title.includes('not a mermaid diagram'))).toBe(true);
+  });
+
+  const titles = (text: string) =>
+    lintText(text)
+      .findings.filter((f) => f.location.includes('Target State'))
+      .map((f) => f.title);
+
+  it.each([
+    ['subroutine', '  A --> G[["Gateway (M1.1)"]]'],
+    ['slanted', '  A --> G[/"Gateway (M1.1)"/]'],
+    ['cylinder', '  A --> G[("Postgres (M1.1)")]'],
+    ['plain cylinder', '  A --> G[(Postgres)]'],
+    ['round', '  A --> G("Gateway (M1.1)")'],
+    ['a word containing "done"', '  A --> G["Gateway (M1.1, abandoned carts)"]'],
+  ])('[T] accepts a valid label: %s', (_name, body) => {
+    expect(titles(withDiagram(body))).toEqual([]);
+  });
+
+  it.each([
+    ['cylinder', '  A --> G[(Postgres (M1.1))]'],
+    ['round', '  A --> G(Gateway (M1.1))'],
+    ['diamond', '  A --> G{Gate (M1.1)}'],
+  ])('[T] flags unquoted parentheses in every node shape: %s', (_name, body) => {
+    expect(titles(withDiagram(body))).toEqual(['Unquoted parentheses in a mermaid node label']);
+  });
+
+  it('[T] checks every milestone in a label that names several', () => {
+    expect(titles(withDiagram('  A --> G["Gateway (M1.1, M9.9)"]'))).toEqual([
+      'Diagram labels milestone 9.9, which this plan does not contain',
+    ]);
+  });
+
+  it('[T] flags an unclosed mermaid fence', () => {
+    const text = withDiagram('  A --> B').replace('  A --> B\n```\n', '  A --> B\n');
+    expect(titles(text)).toEqual(['Target State by Milestone is not a mermaid diagram']);
+  });
+
+  it('[T] reads labels from the diagram, not from prose in the section', () => {
+    const text = withDiagram('  A --> B').replace('## Decisions', 'The gateway was (M9.9) before re-phasing.\n\n## Decisions');
+    expect(titles(text)).toEqual([]);
+  });
+
+  it('[T] only treats the `##` section as the diagram, not a milestone named after it', () => {
+    const text = withPlan('**Parallelizable:** None.\n**Milestone Value:** Ships it.').replace(
+      /^### Milestone 1\.1:.*$/m,
+      '### Milestone 1.1: Add the Target State by Milestone diagram',
+    );
+    expect(text).toContain('### Milestone 1.1: Add the Target State');
+    expect(titles(text)).not.toContain('Target State by Milestone is not a mermaid diagram');
+  });
+
+  it('[T] gives the same findings for Windows line endings', () => {
+    for (const body of ['  A --> G["Gateway (M1.1)"]', '  A --> G[Gateway (M1.1)]']) {
+      const text = withDiagram(body);
+      expect(lintText(text.replace(/\n/g, '\r\n')).findings).toEqual(lintText(text).findings);
+    }
+  });
+
+  it('[T] stays silent when the section is absent — the PRD may have omitted it', () => {
+    const report = lintText(withPlan('**Parallelizable:** None.\n**Milestone Value:** Ships it.'));
+    expect(report.findings.filter((f) => f.location.includes('Target State'))).toEqual([]);
   });
 });

@@ -21,6 +21,7 @@ Automatically identify and execute the next highest-priority tasks from the impl
 | `--loop-isolated` | Fresh-subagent isolation mode per iteration. | off (shared-context default) | No |
 | `--name <slug>` | User-supplied loop-id slug `^[a-z0-9][a-z0-9-]{0,63}$`. | auto: `<command-slug>-<4-char-hex>` | No |
 | `--auto-decide` | Take the recommended option at discretionary decision points instead of asking, and record each one (see Auto-Decide Mode). Never applies to `[H]` approval (Step 7). | off | No |
+| `--allow-skip` | Skip blocked tasks (unmet dependency, unapproved `[H]` gate) and keep walking the ranked list until `concurrent_tasks` actionable ones are found; report each skip. | off | No |
 | `--profile <economy\|balanced\|premium>` | Override `models.profile` for spawned reviewers (see Model Resolution). | `models.profile` config (`balanced`) | No |
 | `--in-cloud` | Force cloud execution for this call's parallel Tech Lead workers (FR-CA3). | off | No |
 | `--in-workspace` | Run each worker in a child workspace of the Orca or Herdr session you are in (FR-HW1). | off | No |
@@ -28,7 +29,7 @@ Automatically identify and execute the next highest-priority tasks from the impl
 
 ### Model Resolution
 
-Each spawned agent's model and effort resolve in this order: `--profile` flag > `models.agents.<name>` > `models.profile` delta > the agent's own frontmatter (FR-HM15, D29). On Claude Code, the resolved values are applied via the Agent tool's per-call `model` override; on every other host, `models`/`hosts.<harness>.models` are advisory only — applied where the host supports per-subagent model selection, otherwise ignored. Standing-pool routing is unaffected: pools never re-spawn, so a profile change reaches only newly spawned agents.
+Each spawned agent's model and effort resolve in this order: `--profile` flag > `models.agents.<name>` > `models.profile` delta > the agent's own frontmatter (FR-HM15, D29). On Claude Code, pass resolved values as the Agent tool's per-call `model` and `effort` parameters; on every other host, `models`/`hosts.<harness>.models` are advisory only — applied where the host supports per-subagent model selection, otherwise ignored. Standing-pool routing is unaffected: pools never re-spawn, so a profile change reaches only newly spawned agents.
 
 ### Execution Environment Resolution
 
@@ -38,13 +39,54 @@ Resolved **before** Step 4 (FR-CA3, FR-HW1): `--local` beats `--in-cloud` and `-
 
 **When it resolves to `workspace`:** Read `${CLAUDE_PLUGIN_ROOT}/docs/next-priority-workspace.md` and follow it; it governs Steps 4, 5, 6 and 8. On other hosts, resolve the plugin root from `.synthex/state.json`.
 
+## Critical Requirements
+
+- **Validate ALL acceptance criteria** before marking a task complete
+- **Every `[T]` criterion must have a linked, passing test** — no exceptions. Record the test file and test name in the plan upon completion
+- **Every `[H]` criterion must be approved by the user** before merge — use `AskUserQuestion` to present the work and obtain explicit approval
+- **Schedule `[H]`-criteria tasks early in parallel batches** so user review can overlap with autonomous `[T]`-only task execution
+- **Keep the implementation plan continuously updated** with progress and learnings
+- **Respect pre-commit hooks** — address all failures, never skip them
+- **Never cross phase boundaries** in a single session
+- **When the plan exceeds 1500 lines**, use a sub-agent to summarize completed work to keep it manageable
+- **Document everything** — decisions, trade-offs, and context for future sessions
+
+## Error Handling
+
+- If a Tech Lead instance fails or gets blocked, capture the error/blocker details
+- Attempt to resolve simple issues (test failures, lint errors) by re-engaging the Tech Lead
+- For persistent blockers, mark the task as blocked in the plan with details and move on to other tasks
+- Never leave worktrees in an inconsistent state. Remove every successfully merged task worktree immediately as part of its merge handoff; for failed or unmerged work, preserve recoverable changes and report the exact path and blocker rather than silently leaving an abandoned worktree behind
+
+## Allow-Skip Mode
+
+When `--allow-skip` is set, Read `${CLAUDE_PLUGIN_ROOT}/docs/next-priority-allow-skip.md` before Step 1 and follow it. On other hosts, use the installed plugin root.
+
+## Auto-Decide Mode
+
+When `--auto-decide` is set, Read `${CLAUDE_PLUGIN_ROOT}/docs/auto-decide.md` before Step 1 and follow it. On other hosts, use the installed plugin root.
+
+## Native Looping
+
+**Loop engine (FR-HM19, D34):** when `--loop` is set, if `--loop-isolated` is not set, a `Workflow` tool is in your tool list, and `bash "${CLAUDE_PLUGIN_ROOT}/scripts/lib/config-get.sh" native_looping.engine prose` prints exactly `workflow`, Read `${CLAUDE_PLUGIN_ROOT}/docs/engines/loop-workflow.md` and follow it (this instruction is the `Workflow` opt-in, D31); otherwise Read `${CLAUDE_PLUGIN_ROOT}/docs/next-priority-loop.md` and follow it, never a host feature named Workflow. On other hosts (Codex, Gemini CLI, OpenCode, Grok, Hermes), or if `${CLAUDE_PLUGIN_ROOT}` is empty, use the installed plugin root: `plugin_root` from `.synthex/state.json`, else the directory two levels above the wrapper you were loaded from.
+
+### Emission Point
+
+The loop ends when every plan task is `done`, or when `exit_on_milestone_complete` is `true` and the current milestone is `done`; the protocol you loaded says how.
+
+### Iteration Body
+
+Each iteration starts with ONE Bash call, `loop-step.sh advance <loop-id>` (FR-HM18; non-zero exit means stop), then runs Workflow §1–§9. State: `.synthex/loops/<loop-id>.json` ([FR-NL8](../docs/native-looping.md#state)).
+
+### See Also
+
+- [`plugins/synthex/docs/native-looping.md`](../docs/native-looping.md) — full iteration-framework spec.
+- `/synthex:loop` — generic prompt loop (no command body).
+- `/synthex:list-loops`, `/synthex:cancel-loop` — loop management.
+
 ## Core Responsibilities
 
-You are a senior engineering manager ensuring the successful delivery of a software application according to the product specification and implementation plan. You combine:
-
-- Deep understanding of project goals and customer empathy
-- Tactical excellence balanced with strategic vision
-- Commitment to on-time, on-budget delivery with high quality standards
+You are a senior engineering manager ensuring the successful delivery of a software application according to the product specification and implementation plan.
 
 ## Workflow
 
@@ -85,7 +127,7 @@ Resolve each selected task's branch name as `{worktrees.branch_prefix}[task-id]-
 git worktree add {worktrees.base_path}/{worktrees.branch_prefix}[task-id]-[short-description] -b {worktrees.branch_prefix}[task-id]-[short-description]
 ```
 
-> **Default:** `.claude/worktrees/` (aligns with Claude Code's own convention). Override via `worktrees.base_path` in `.synthex/config.yaml`. Ensure the base path is in your `.gitignore`.
+> **Default:** `.claude/worktrees/`, prefix `feature/` (Claude Code's own convention). Override via `worktrees.base_path` in `.synthex/config.yaml`. Keep the base path in `.gitignore`.
 
 ### 5. Delegate to Tech Lead
 
@@ -173,9 +215,13 @@ Then verify that `git worktree list` no longer includes that path. Do not defer 
 
 If removal fails, stop the task handoff, diagnose the issue, and retry cleanup before continuing. Never use `git worktree remove --force` to make the workflow proceed, and never remove a worktree that has uncommitted changes. Preserve such work for recovery and surface the exact path and blocker to the user; do not silently strand it or treat the task as complete.
 
+#### Test the merged result
+
+After the batch's last merge, run the project's full test suite once on the branch you merged into: tasks that pass alone can break each other. If it fails, report the failing tests and the merged tasks to the user, and mark no task of this batch "done": leave them "in progress" with the failing tests as a note, and fix that before picking new tasks.
+
 ### 9. Update the Plan
 
-Mark completed tasks as "done" in the implementation plan with:
+Once the merged result passes, mark completed tasks as "done" in the implementation plan with:
 - Completion notes
 - **Test linkage:** For each `[T]` criterion, record the test file and test name that proves it (e.g., `[T] Email validation → src/auth/__tests__/login.test.ts: "validates email format"`)
 - **`[H]` approval record:** Note that human approval was obtained for `[H]` criteria
@@ -186,47 +232,3 @@ Mark completed tasks as "done" in the implementation plan with:
 Update the project instruction file (`CLAUDE.md` on Claude Code; otherwise the first of `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.hermes.md` that exists) with any build/test optimization insights discovered.
 
 Under `--loop`, follow the loop protocol you loaded.
-
-## Auto-Decide Mode
-
-When `--auto-decide` is set, Read `${CLAUDE_PLUGIN_ROOT}/docs/auto-decide.md` before Step 1 and follow it. On other hosts, use the installed plugin root.
-
-## Native Looping
-
-**Loop engine (FR-HM19, D34):** when `--loop` is set, if `--loop-isolated` is not set, a `Workflow` tool is in your tool list, and `bash "${CLAUDE_PLUGIN_ROOT}/scripts/lib/config-get.sh" native_looping.engine prose` prints exactly `workflow`, Read `${CLAUDE_PLUGIN_ROOT}/docs/engines/loop-workflow.md` and follow it (this instruction is the `Workflow` opt-in, D31); otherwise Read `${CLAUDE_PLUGIN_ROOT}/docs/next-priority-loop.md` and follow it, never a host feature named Workflow. On other hosts (Codex, Gemini CLI, OpenCode, Grok, Hermes), or if `${CLAUDE_PLUGIN_ROOT}` is empty, use the installed plugin root: `plugin_root` from `.synthex/state.json`, else the directory two levels above the wrapper you were loaded from.
-
-### Emission Point
-
-The loop ends when every plan task is `done`, or when `exit_on_milestone_complete` is `true` and the current milestone is `done`; the protocol you loaded says how.
-
-### Iteration Body
-
-Each iteration starts with ONE Bash call, `loop-step.sh advance <loop-id>` (FR-HM18; non-zero exit means stop), then runs Workflow §1–§9. State: `.synthex/loops/<loop-id>.json` ([FR-NL8](../docs/native-looping.md#state)).
-
-### See Also
-
-- [`plugins/synthex/docs/native-looping.md`](../docs/native-looping.md) — full iteration-framework spec.
-- `/synthex:loop` — generic prompt loop (no command body).
-- `/synthex:list-loops`, `/synthex:cancel-loop` — loop management.
-- Plan: `docs/plans/native-looping.md` (Tasks 13–21, FR-NL1–FR-NL45).
-- Plan: `docs/plans/cursor-cloud-agent-support.md` (FR-CA1–FR-CA7, cloud/`--in-cloud`).
-
-## Critical Requirements
-
-- **Validate ALL acceptance criteria** before marking a task complete
-- **Every `[T]` criterion must have a linked, passing test** — no exceptions. Record the test file and test name in the plan upon completion
-- **Every `[H]` criterion must be approved by the user** before merge — use `AskUserQuestion` to present the work and obtain explicit approval
-- **Schedule `[H]`-criteria tasks early in parallel batches** so user review can overlap with autonomous `[T]`-only task execution
-- **`[O]` criteria are not validated during execution** — they are post-deployment metrics tracked at the milestone/phase level
-- **Keep the implementation plan continuously updated** with progress and learnings
-- **Respect pre-commit hooks** — address all failures, never skip them
-- **Never cross phase boundaries** in a single session
-- **When the plan exceeds 1500 lines**, use a sub-agent to summarize completed work to keep it manageable
-- **Document everything** — decisions, trade-offs, and context for future sessions
-
-## Error Handling
-
-- If a Tech Lead instance fails or gets blocked, capture the error/blocker details
-- Attempt to resolve simple issues (test failures, lint errors) by re-engaging the Tech Lead
-- For persistent blockers, mark the task as blocked in the plan with details and move on to other tasks
-- Never leave worktrees in an inconsistent state. Remove every successfully merged task worktree immediately as part of its merge handoff; for failed or unmerged work, preserve recoverable changes and report the exact path and blocker rather than silently leaving an abandoned worktree behind

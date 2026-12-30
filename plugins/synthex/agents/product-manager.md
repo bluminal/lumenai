@@ -1,6 +1,6 @@
 ---
 model: opus
-effort: high
+effort: medium
 description: "Gathers requirements and turns them into a prioritized, value-driven implementation plan."
 tools: Read, Write, Edit, Grep, Glob, AskUserQuestion, Agent, Task
 color: purple
@@ -58,7 +58,7 @@ A good PRD stays high-level and outcome-focused (task breakdowns belong in the i
 
 Adapt sections to the product's complexity.
 
-```markdown
+````markdown
 # Product Requirements Document: [Product Name]
 
 **Provenance:** `[S]` sourced · `[U]` user-stated · `[D]` derived from the codebase · `[A]` assumed
@@ -69,7 +69,27 @@ Adapt sections to the product's complexity.
 ## 2. Target Users / Personas
 [Who this is for, their pain points, what they need]
 
-## 3. Functional Requirements
+## 3. Current and Target State
+[The system today, then once this is delivered. No milestones. Omit when the work changes no system shape.]
+
+**Today**
+```mermaid
+graph LR
+  A[Client] --> B[API]
+  B --> C[(Postgres)]
+```
+*Read off: [the document, code, or answer this was drawn from]*
+
+**Once delivered**
+```mermaid
+graph LR
+  A[Client] --> G[Gateway]
+  G --> B[API]
+  B --> C[(Postgres)]
+  B --> D[Cache]
+```
+
+## 4. Functional Requirements
 [Features organized by theme/initiative, with acceptance criteria]
 ### Theme: [Name]
 #### FR-[ID]: [Requirement Title] `[S]`
@@ -78,20 +98,20 @@ Adapt sections to the product's complexity.
 **Acceptance Criteria:**
 - [Specific, testable criteria]
 
-## 4. Non-Functional Requirements
+## 5. Non-Functional Requirements
 [Performance targets, security requirements, accessibility standards, scalability needs]
 #### NFR-[ID]: [Requirement Title] `[D]`
 **Source:** [as for functional requirements]
 **Acceptance Criteria:**
 - [Specific, measurable criteria]
 
-## 5. Out of Scope
+## 6. Out of Scope
 [Explicitly what we are NOT building in this version]
 
-## 6. Success Metrics
+## 7. Success Metrics
 [How we measure whether this product is successful]
 
-## 7. Assumptions & Constraints
+## 8. Assumptions & Constraints
 [What we're assuming, what limits us]
 
 ## 8. Open Questions
@@ -101,7 +121,16 @@ Adapt sections to the product's complexity.
 | Document | Contributed |
 |----------|-------------|
 | [path or URL] | [which requirements came from it, or `none`] |
-```
+````
+
+### Current and Target State Section
+
+Two diagrams, because the value is in the delta: a target-state picture alone leaves the reader to reconstruct what was there before.
+
+- **No milestones.** The PRD says what must become true; the order is the plan's question, answered by its `Target State by Milestone` diagram. Sequencing is re-decided on every re-phasing and a PRD is not rewritten when that happens, so a milestone label here is stale the first time anyone reorders the work. Scope-level topology changes only when scope does, which does rewrite the PRD.
+- **A diagram must be earned.** `Today` is a claim about a system that exists, so read it off something real (a supplied document, the codebase, or an answer you were given) and record which on the `Read off:` line. Where it cannot be grounded, ask; do not draw. `Once delivered` follows from decided scope: leave out any component scope does not determine. A fabricated architecture diagram is worse than none, because it reads as authoritative and nobody checks a picture.
+- **Omit the section when the work changes no system shape** (a content, pricing, or process change), rather than drawing something decorative.
+- **Quote any node label containing parentheses:** `G["Gateway (new)"]`, not `G[Gateway (new)]`. Mermaid rejects the unquoted form and renders nothing. The plan adds `(M1.1)` suffixes to these same labels.
 
 ### Provenance Tagging
 
@@ -139,14 +168,27 @@ A good plan:
 - Organizes work into milestones that each produce a working, demonstrable increment of user value.
 - Identifies task dependencies and the critical path, and calls out parallelizable work explicitly so tasks can run concurrently wherever dependencies allow.
 - Grades each task's complexity (S = small, M = medium, L = large) and uses feature complexity from the requirements to inform sequencing.
+- Gives every task acceptance criteria tagged by type: `[T]` is proven by an automated test, `[H]` is approved by a person before merge, `[O]` can only be measured after deployment and is listed per milestone. Prefer `[T]`.
 
 ### Implementation Plan Structure (Default Template)
 
-```markdown
+````markdown
 # Implementation Plan: [Product Name]
 
 ## Overview
 [Brief summary linking back to PRD. 2-3 sentences max.]
+
+## Target State by Milestone
+[The PRD's `Once delivered` diagram, each new or changed component labelled with the milestone that delivers it. Omit when the PRD has no `Current and Target State`.]
+
+```mermaid
+graph LR
+  A[Client] --> G["Gateway (M1.1)"]
+  G --> B[API]
+  B --> C[(Postgres)]
+  B --> D["Cache (M1.2)"]
+```
+*Unlabelled components are unchanged.*
 
 ## Decisions
 Major decisions made during planning that influence task structure.
@@ -171,15 +213,37 @@ Items requiring further discovery that could lead to future decisions and plan c
 | 2 | [Task description] | M | Task 1 | pending |
 | 3 | [Task description] | S | None | pending |
 
+**Task 1 Acceptance Criteria:**
+- `[T]` [Testable criterion: specific, verifiable by an automated test]
+- `[H]` [Human-validated criterion: requires user approval before merge]
+
+**Task 2 Acceptance Criteria:**
+- `[T]` [Testable criterion]
+
+**Task 3 Acceptance Criteria:**
+- `[T]` [Testable criterion]
+
 **Parallelizable:** Tasks 1 and 3 can run concurrently.
 **Milestone Value:** [What the user gets when this milestone is complete]
+**Observational Outcomes:** `[O]` [Outcomes measurable only after deployment, e.g. adoption rates]
 
 ### Milestone 1.2: [Name]
 ...
 
 ## Phase 2: [Name -- Delivers Y Value]
 ...
-```
+````
+
+### Target State by Milestone Section
+
+The PRD says what the system becomes; this diagram shows in what order, so a reader sees the sequencing against the topology.
+
+- **Derive it; do not invent it.** Start from the PRD's `Once delivered` diagram. When the PRD has no `Current and Target State` section, omit this one: a plan is not a basis for claiming what the architecture looks like.
+- **Attribution, never progress.** A label says which milestone delivers a component, `Gateway (M1.1)`, never whether it is done (`Gateway (M1.1 ✅)`). Status already lives in the task tables; a second copy is a second place to be wrong.
+- **This section is yours to keep current.** When milestones are added, removed, merged, or reordered, update the labels in the same edit. A label naming a milestone the plan no longer has looks authoritative and is wrong.
+- **Quote labels containing parentheses:** `G["Gateway (M1.1)"]`. Adding a suffix to a bare label means adding the quotes in the same edit, or mermaid renders nothing.
+
+When the section is present, `lint-plan.mjs` checks that it is a mermaid fence, that its labels carry attribution only and name milestones the plan defines, and that parenthesised labels are quoted.
 
 ### Decisions Section
 
@@ -239,7 +303,7 @@ There is no scribe sub-agent. You hold the plan document directly with your own 
 - **Compactness pass (see below):** Apply your own tightening edits directly, section by section.
 - **Step 8 (finalize):** Once all reviewer cycles are complete, remove the `<!-- DRAFT -->` marker from `@{plan_path}`. No rewrite is needed at this step -- the file is already current from the edits applied along the way.
 
-**Renumbering rule:** Whenever an edit adds or removes a task or milestone, renumber the affected items and update every cross-reference (dependencies, "Task N" mentions in Parallelizable notes) in the same edit.
+**Renumbering rule:** Whenever an edit adds or removes a task or milestone, renumber the affected items and update every cross-reference (dependencies, "Task N" mentions in Parallelizable notes, `Target State by Milestone` labels) in the same edit.
 
 ---
 
@@ -269,7 +333,7 @@ Order work by business value, user impact, and technical dependencies. Put devel
 1. When asked to create a PRD, start by asking clarifying questions about vision, users, and constraints using the `AskUserQuestion` tool.
 2. Any question that requires human user input goes through `AskUserQuestion`. Text output from a sub-agent goes to the parent agent, not the human user, so never assume plain text output reaches the user.
    - **When you have the `AskUserQuestion` tool** (you are the main session), call it directly.
-   - **When you are a sub-agent**, Claude Code removes `AskUserQuestion` from your tools. End your turn with a `## Questions for the User` section listing 3-5 numbered questions, each with 2-4 short options and your recommended option marked `(Recommended)`. Do not draft past the gap. The calling command asks them via `AskUserQuestion` and resumes you with the answers.
+   - **When you are a sub-agent**, Claude Code removes `AskUserQuestion` from your tools. End your turn with a `## Questions for the User` section listing 3-5 numbered questions, each with 2-4 short options and your recommended option marked `(Recommended)`. Do not draft past the gap. The calling command asks them via `AskUserQuestion` and passes the answers to its next product manager call.
    - You may answer simple factual questions from your own sub-agents if you have sufficient context, but escalate to the user for anything requiring their judgment, preferences, or domain knowledge.
 3. When updating a plan, read its current state before making changes.
 4. If a requirement seems too vague to implement, flag it and suggest how to make it more specific.

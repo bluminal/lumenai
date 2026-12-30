@@ -7,7 +7,9 @@
  * that produced them, plus the manual-trigger CI job, at zero cost.
  *
  * FR-HM34 requirements checked here:
- * - 18 cases (7 security, 8 terraform, 3 code-reviewer planted-issue fixtures).
+ * - 29 cases (7 security, 8 terraform, 3 code-reviewer, 6 architect,
+ *   5 product-manager planted-issue fixtures), plus 5 command-driver
+ *   cases that only tests/scripts/run-tier-sweep.mjs runs.
  * - Every GATING grader is deterministic (`regex` / `tool_used`); no `llm`
  *   or `baseline` grader ever gates the suite.
  * - No case references the Artifact tool (disabled for eval runs).
@@ -40,7 +42,13 @@ interface Manifest {
     fixtureType: string;
     extraContext?: string;
     expectedVerdictWords: string[];
-    plantedIssues: Array<{ label: string; pattern: string; flags?: string }>;
+    plantedIssues: Array<{ label: string; pattern: string; flags?: string; description?: string }>;
+  }>;
+  driverCases: Array<{
+    id: string;
+    command: string;
+    fixture: string;
+    plantedIssues: Array<{ label: string; pattern: string; flags?: string; description: string }>;
   }>;
 }
 
@@ -78,16 +86,18 @@ function graderFiles(caseId: string): string[] {
 describe('plugins/synthex/evals/ manifest (FR-HM34, Task 27)', () => {
   const manifest = readManifest();
 
-  it('has exactly 18 cases', () => {
-    expect(manifest.cases.length).toBe(18);
+  it('has exactly 29 cases', () => {
+    expect(manifest.cases.length).toBe(29);
   });
 
-  it('has exactly 7 security-reviewer, 8 terraform-plan-reviewer, and 3 code-reviewer cases', () => {
+  it('has exactly 7 security-reviewer, 8 terraform-plan-reviewer, 3 code-reviewer, 6 architect, and 5 product-manager cases', () => {
     const counts: Record<string, number> = {};
     for (const c of manifest.cases) counts[c.agent] = (counts[c.agent] ?? 0) + 1;
     expect(counts['security-reviewer']).toBe(7);
     expect(counts['terraform-plan-reviewer']).toBe(8);
     expect(counts['code-reviewer']).toBe(3);
+    expect(counts['architect']).toBe(6);
+    expect(counts['product-manager']).toBe(5);
   });
 
   it('has unique case ids', () => {
@@ -117,15 +127,36 @@ describe('plugins/synthex/evals/ manifest (FR-HM34, Task 27)', () => {
     }
   });
 
-  it('fixtures referenced total 18 distinct files across security/terraform/code-reviewer dirs', () => {
+  it('fixtures referenced total 29 distinct files across the five agent fixture dirs', () => {
     const fixtures = new Set(manifest.cases.map((c) => c.fixture));
-    expect(fixtures.size).toBe(18);
+    expect(fixtures.size).toBe(29);
+    expect([...fixtures].filter((f) => f.includes('/architect/')).length).toBe(6);
+    expect([...fixtures].filter((f) => f.includes('/product-manager/')).length).toBe(5);
     const securityCount = [...fixtures].filter((f) => f.includes('/security/')).length;
     const terraformCount = [...fixtures].filter((f) => f.includes('/terraform/')).length;
     const codeReviewerCount = [...fixtures].filter((f) => f.includes('/code-reviewer/')).length;
     expect(securityCount).toBe(7);
     expect(terraformCount).toBe(8);
     expect(codeReviewerCount).toBe(3);
+  });
+
+  it('driver cases (tier sweep only) point at a real command and fixture, with compiling patterns', () => {
+    expect(manifest.driverCases.length).toBe(5);
+    for (const c of manifest.driverCases) {
+      expect(fs.existsSync(path.join(REPO_ROOT, c.fixture)), `${c.id}: missing fixture`).toBe(true);
+      expect(fs.existsSync(path.join(REPO_ROOT, 'plugins', 'synthex', 'commands', `${c.command}.md`)), `${c.id}: missing command`).toBe(true);
+      for (const issue of c.plantedIssues) expect(() => new RegExp(issue.pattern, issue.flags || '')).not.toThrow();
+    }
+  });
+
+  it('no fixture leaks its own answer key (planted labels and judge descriptions stay out of what the model sees)', () => {
+    for (const c of [...manifest.cases, ...manifest.driverCases]) {
+      const text = fs.readFileSync(path.join(REPO_ROOT, c.fixture), 'utf-8');
+      for (const issue of c.plantedIssues) {
+        expect(text.includes(issue.label), `${c.id}: fixture contains label ${issue.label}`).toBe(false);
+        if (issue.description) expect(text.includes(issue.description), `${c.id}: fixture contains a judge description`).toBe(false);
+      }
+    }
   });
 });
 

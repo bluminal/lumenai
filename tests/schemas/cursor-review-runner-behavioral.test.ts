@@ -75,7 +75,10 @@ const POSIX_TOOLS = [
 const WHICH_CACHE = new Map<string, string | null>();
 function which(tool: string): string | null {
   if (!WHICH_CACHE.has(tool)) {
-    const r = spawnSync('/bin/sh', ['-c', `command -v ${tool}`], { encoding: 'utf8' });
+    // Claude Code puts its own `rm` first on PATH, and that one runs the next `rm` on PATH. In makeBin's
+    // PATH that is our `rm` wrapper again, so the two would call each other. Take the system's `rm`.
+    const path = tool === 'rm' ? 'PATH=/bin:/usr/bin:$PATH; ' : '';
+    const r = spawnSync('/bin/sh', ['-c', `${path}command -v ${tool}`], { encoding: 'utf8' });
     const p = r.status === 0 ? r.stdout.trim() : '';
     WHICH_CACHE.set(tool, p.startsWith('/') ? p : null);
   }

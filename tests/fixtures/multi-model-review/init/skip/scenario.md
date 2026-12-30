@@ -18,7 +18,8 @@ The user sees the `AskUserQuestion` prompt listing detection results and chooses
 3. **No `docs/reviews/` creation** — `expected_docs_reviews_created: false`.
 4. **No warnings or errors** — init continues normally to steps 5 (update .gitignore),
    6 (create document directories), and 7 (confirm and guide).
-5. Multi-model review remains disabled by default (FR-MR23 regression contract).
+5. Multi-model review stays as the user's personal settings have it, which is off by default
+   (FR-MR23 regression contract). Skip switches nothing off; option 4 does.
 
 ## Key Invariant
 

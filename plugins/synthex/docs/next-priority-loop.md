@@ -8,6 +8,8 @@ Read by `commands/next-priority.md` when the Workflow loop engine is not selecte
 
 **No actionable tasks this iteration:** Under `--loop`, keep this report to one line and run the [idle wait](#idle-iterations-wait-in-turn) before the next iteration — the user may be completing manual tasks or `[H]` reviews in a separate thread, which will unblock work for the next pass.
 
+**"Test the merged result" fails:** the batch's tasks stay "in progress", so do not emit the promise. The next iteration fixes the failing tests before it picks new tasks.
+
 After updating the plan, if running under `--loop`, check the [Emission Point](#emission-point) conditions:
 
 1. If every task across all milestones and phases now has status `done`, emit `<promise>{completion_promise}</promise>` (literal XML tags required).

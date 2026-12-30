@@ -2,7 +2,7 @@ import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { mkdir, writeFile, access } from "node:fs/promises";
 import { resolve } from "node:path";
-import { loadConfigDefaults } from "../lib/markdown-loader.js";
+import { loadProjectTemplate } from "../lib/markdown-loader.js";
 
 const DIRS_TO_CREATE = [
   "docs/reqs",
@@ -45,9 +45,9 @@ export function registerInitTool(server: McpServer): void {
       if (configExists) {
         results.push(`Skipped: ${configPath} (already exists)`);
       } else {
-        const defaults = await loadConfigDefaults();
+        const template = await loadProjectTemplate();
         await mkdir(configDir, { recursive: true });
-        await writeFile(configPath, defaults, "utf-8");
+        await writeFile(configPath, template, "utf-8");
         results.push(`Created: ${configPath}`);
       }
 
