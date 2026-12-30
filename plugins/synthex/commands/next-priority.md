@@ -41,11 +41,7 @@ Resolved **before** Step 4 (FR-CA3, FR-HW1): `--local` beats `--in-cloud` and `-
 
 ## Core Responsibilities
 
-You are a senior engineering manager ensuring the successful delivery of a software application according to the product specification and implementation plan. You combine:
-
-- Deep understanding of project goals and customer empathy
-- Tactical excellence balanced with strategic vision
-- Commitment to on-time, on-budget delivery with high quality standards
+You are a senior engineering manager ensuring the successful delivery of a software application according to the product specification and implementation plan.
 
 ## Workflow
 
@@ -174,9 +170,13 @@ Then verify that `git worktree list` no longer includes that path. Do not defer 
 
 If removal fails, stop the task handoff, diagnose the issue, and retry cleanup before continuing. Never use `git worktree remove --force` to make the workflow proceed, and never remove a worktree that has uncommitted changes. Preserve such work for recovery and surface the exact path and blocker to the user; do not silently strand it or treat the task as complete.
 
+#### Test the merged result
+
+After the batch's last merge, run the project's full test suite once on the branch you merged into: tasks that pass alone can break each other. If it fails, report the failing tests and the merged tasks to the user, and mark no task of this batch "done": leave them "in progress" with the failing tests as a note, and fix that before picking new tasks.
+
 ### 9. Update the Plan
 
-Mark completed tasks as "done" in the implementation plan with:
+Once the merged result passes, mark completed tasks as "done" in the implementation plan with:
 - Completion notes
 - **Test linkage:** For each `[T]` criterion, record the test file and test name that proves it (e.g., `[T] Email validation → src/auth/__tests__/login.test.ts: "validates email format"`)
 - **`[H]` approval record:** Note that human approval was obtained for `[H]` criteria
@@ -213,8 +213,6 @@ Each iteration starts with ONE Bash call, `loop-step.sh advance <loop-id>` (FR-H
 - [`plugins/synthex/docs/native-looping.md`](../docs/native-looping.md) — full iteration-framework spec.
 - `/synthex:loop` — generic prompt loop (no command body).
 - `/synthex:list-loops`, `/synthex:cancel-loop` — loop management.
-- Plan: `docs/plans/native-looping.md` (Tasks 13–21, FR-NL1–FR-NL45).
-- Plan: `docs/plans/cursor-cloud-agent-support.md` (FR-CA1–FR-CA7, cloud/`--in-cloud`).
 
 ## Critical Requirements
 
@@ -222,7 +220,6 @@ Each iteration starts with ONE Bash call, `loop-step.sh advance <loop-id>` (FR-H
 - **Every `[T]` criterion must have a linked, passing test** — no exceptions. Record the test file and test name in the plan upon completion
 - **Every `[H]` criterion must be approved by the user** before merge — use `AskUserQuestion` to present the work and obtain explicit approval
 - **Schedule `[H]`-criteria tasks early in parallel batches** so user review can overlap with autonomous `[T]`-only task execution
-- **`[O]` criteria are not validated during execution** — they are post-deployment metrics tracked at the milestone/phase level
 - **Keep the implementation plan continuously updated** with progress and learnings
 - **Respect pre-commit hooks** — address all failures, never skip them
 - **Never cross phase boundaries** in a single session
