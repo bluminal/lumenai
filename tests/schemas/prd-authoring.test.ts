@@ -141,6 +141,12 @@ describe('PRD authoring', () => {
       expect(pm).toMatch(/looks like a decision was made/);
     });
 
+    it('does not retrofit tagging onto a PRD written before it', () => {
+      // Live run: a PM reviewer raised "no provenance tags" against an older PRD.
+      expect(pm).toMatch(/\*\*A PRD with no `\*\*Provenance:\*\*` legend predates tagging\.\*\*/);
+      expect(pm).toMatch(/do not raise its missing legend, tags, source lines or Source Map as a finding, and do not add them/);
+    });
+
     it('requires a citation to be specific enough to check', () => {
       expect(pm).toMatch(/"From the meeting notes" is not a citation/);
     });
