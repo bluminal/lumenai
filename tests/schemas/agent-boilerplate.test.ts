@@ -382,7 +382,7 @@ describe('Task 16 (FR-HM6): specialist agent boilerplate diet', () => {
     });
   });
 
-  describe('multi-model-review-orchestrator.md: Source Authority collapsed, milestone bookkeeping trimmed', () => {
+  describe('multi-model-review-orchestrator.md: identity', () => {
     let content: string;
     beforeAll(() => {
       content = readFileSync(
@@ -393,23 +393,6 @@ describe('Task 16 (FR-HM6): specialist agent boilerplate diet', () => {
 
     it('H1 is unchanged', () => {
       expect(extractH1(content)).toBe('# Multi-Model Review Orchestrator');
-    });
-
-    it('Source Authority is a single paragraph (no bullet list)', () => {
-      const idx = content.indexOf('## Source Authority');
-      expect(idx).toBeGreaterThan(-1);
-      const rest = content.slice(idx);
-      const nextH2 = rest.slice(2).search(/\n## /);
-      const section = nextH2 === -1 ? rest : rest.slice(0, nextH2 + 2);
-      // No markdown bullet lines ("- ") inside the section body.
-      const body = section.split('\n').slice(1).join('\n');
-      expect(body).not.toMatch(/^- /m);
-    });
-
-    it('still locks the strings required by orchestrator-consolidation/preflight/stage5plus tests', () => {
-      expect(content).toMatch(/Stages 1\+2 land in Task 24/);
-      expect(content).toMatch(/Stage 4 in Task 26/);
-      expect(content).toMatch(/preflight.*Task 21/i);
     });
   });
 });

@@ -93,11 +93,9 @@ describe('Task 19: multi-model-review-orchestrator.md', () => {
     });
   });
 
-  describe('Scope constraints — what this milestone does NOT do', () => {
-    it('Scope Constraints section explicitly defers consolidation to 3.2/3.3', () => {
-      expect(content).toContain('Scope Constraints');
-      expect(content).toMatch(/Stages 1\+2 land in Task 24/);
-      expect(content).toMatch(/preflight.*Task 21/i);
+  describe('no project history in the prompt', () => {
+    it('carries no change log, task list or retired-agent notes', () => {
+      expect(content).not.toMatch(/## Scope Constraints|## Source Authority|~~|\bDONE\b|retired/);
     });
   });
 
@@ -138,12 +136,6 @@ describe('Task 19: multi-model-review-orchestrator.md', () => {
 
     it('states no file is written on either path when audit.enabled is false', () => {
       expect(content).toMatch(/multi_model_review\.audit\.enabled.*false/);
-    });
-
-    it('references the retired audit-artifact-writer agent and FR-MR24', () => {
-      expect(content).toContain('audit-artifact-writer');
-      expect(content).toMatch(/retired/i);
-      expect(content).toContain('FR-MR24');
     });
   });
 });

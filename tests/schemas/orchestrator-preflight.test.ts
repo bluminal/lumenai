@@ -85,16 +85,6 @@ describe('Task 21: preflight subroutine in multi-model-review-orchestrator.md (F
     expect(content).toMatch(/0e[\s\S]{0,300}D17/);
   });
 
-  describe('Source authority: FR-MR20 added to Source Authority section', () => {
-    it('Source Authority section lists FR-MR20', () => {
-      // Find Source Authority section and check FR-MR20 appears there
-      const sourceStart = content.indexOf('## Source Authority');
-      expect(sourceStart).toBeGreaterThan(-1);
-      const sourceSection = content.slice(sourceStart, sourceStart + 1500);
-      expect(sourceSection).toContain('FR-MR20');
-    });
-  });
-
   describe('Self-preference and family diversity warnings fire independently', () => {
     it('both warnings documented to be capable of firing on the same invocation', () => {
       expect(content).toMatch(/both can fire on the same invocation/);

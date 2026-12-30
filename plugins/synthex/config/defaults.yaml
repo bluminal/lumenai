@@ -634,7 +634,7 @@ multi_model_review:
   consolidation:
     # Stage 2 lexical Jaccard merge threshold (default 0.8 per FR-MR14).
     stage2_jaccard_threshold: 0.8
-    # Stage 3 (embedding-based) — Phase 7 follow-up; not active in v1.
+    # Stage 3 (embedding-based). Runs only when `llm embed` works; skipped otherwise.
     stage3_embedding_threshold: 0.85
     stage4:
       # Per-consolidation hard cap on Stage 4 LLM tiebreaker calls (D18).
