@@ -1709,3 +1709,75 @@ hindsight points with identical settings, so one pair can catch a large drop
 in plan quality but not a small one, and a small difference in total cost
 could be chance. The two halves of the change are tested together, so a
 failure in stage 2 does not say which half caused it.
+
+### Results
+
+**Verdict: undecided.** The run with the change passed everything that could be
+checked without its partner. It cost $9.87, which left $9.32 for the "before"
+run after the judging reserve, under the $9.80 minimum fixed above. So the
+"before" run was not started, and rules 4 and 5 could not be evaluated. By the
+fixed rule the change is not proposed, and the command is unchanged.
+
+Spent: $13.70 of $25. Stage 1 $3.51, the full run $9.87, other judging $0.31.
+Stage 1 includes $0.30 assumed for one call that was interrupted and then
+repeated. Stage 1 cost more than expected because the replayed briefs were
+long; that is what left too little for the second run.
+
+| Rule | Result |
+|---|---|
+| 1. No serious finding lost or wrongly merged | Pass. Stage 1: 0 of 75, and 0 of 75 with the consolidator. Full run: 0 of 9 |
+| 2. Run finishes, every serious finding answered | Pass. The Product Manager answered each one; the last cycle raised none |
+| 3. Hindsight score not below the lowest "before" | Pass, with no margin: 9.0, against 10.5 and 9.0 for the finished Opus runs. A lower "before" run could only make this easier |
+| 4. Judges do not clearly prefer "before" | Not evaluated |
+| 5. Direct saving at least 5%, total lower | Not evaluated. Estimate below |
+| 6. Peak at least 30,000 tokens lower | Not formally evaluated. 116,559 tokens, against 192,291 and 196,211 in the finished Opus runs |
+
+**Merging without the consolidator.** Every serious finding was graded kept and
+credited to the right reviewer, on both sides, so there was no grade to
+overturn. The number check flagged nothing either.
+
+One caution: the replayed briefs were 15,600 to 19,900 characters, about twice
+the real "before" briefs. In the full run the main session wrote much shorter
+ones (10,500, 7,800 and 4,700 characters). So stage 1 tested a more generous
+brief than the command produces in practice. The evidence for the shorter ones
+is the 9 findings of the full run.
+
+**Cost.** Dollars, from the transcripts:
+
+| Part | With the change, 2.12.0 | Finished Opus runs, older command |
+|---|---:|---:|
+| Main session | 1.46 | 2.55 and 2.58 |
+| Consolidator | 0 | 0.02 and 0.03 |
+| Product Manager | 4.84 | 3.69 and 3.87 |
+| Three reviewers | 3.58 | 3.23 and 3.09 |
+| Total | 9.87 | 9.49 and 9.59 |
+| Wall time, minutes | 22.5 | 21.8 and 24.2 |
+| Review cycles | 3 | 3 and 3 |
+
+- The main session and consolidator together cost $1.11 and $1.15 less than in
+  the finished runs. That is 12% of those runs, but it is not a measured saving:
+  the older command also spent a few main-session turns waiting for a resumed
+  Product Manager, which 2.12.0 no longer does. Taking those turns out leaves
+  about $1, or roughly 10%. That is an estimate, not a result.
+- The total was not lower than in the finished runs. The Product Manager cost
+  about $1 more. In 2.12.0 four new Product Managers each read the files again,
+  where the older command resumed one. That is the likely cause, but one run
+  does not prove it, and this test was not designed to measure it.
+- The main session read neither the requirements nor the first draft in full.
+  It listed headings, and read the finished plan once at the end.
+
+**Changes on main during the test.** #50 merged and shipped in 2.13.0 while the
+full run was going. It adds rules for writing requirements to
+`product-manager.md`, and does not touch plan writing. #70 was still open. It
+changes how the command decides whether multi-model review is on, not the steps
+tested here. The run was pinned to 2.12.0, so neither affects these numbers.
+
+**What this does not show.** Whether the final plan is as good as one written
+the shipped way, because no blind comparison was made and the hindsight score
+is at the bottom of the known range. What the change saves against 2.12.0
+itself. How it handles CRITICAL findings, since none were raised. Anything
+about other documents, or how much results vary between runs.
+
+**To finish.** One "before" run at 2.12.0 plus the remaining judging. The run
+should cost about $11, so it needs a ceiling near $13; with about $2 of judging
+the total comes to at most about $29, which is $4 over the limit.
