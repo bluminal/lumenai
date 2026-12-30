@@ -5,6 +5,35 @@ All notable changes to LumenAI and its plugins are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [synthex 2.12.0] - 2026-12-30
+
+### Added
+
+- (synthex) announce the removal of standing review pools
+- (synthex) test the merged result in next-priority
+
+### Fixed
+
+- (synthex) add criteria types to the product manager's plan template
+- (synthex) keep plan writing on its own model
+- (synthex) run the sandbox step only when an outside tool takes part
+- (synthex) offer to remove copied defaults from existing configs
+- (synthex) stop init from copying every default into the project
+- (synthex) correct the LOW verdict and stop inventing similarity scores
+- (synthex) cap turns and skip project instructions in two adapters
+- (synthex) correct the Haiku model name for OpenCode
+
+### Changed
+
+- (synthex) correct the cost of the model switch in the repeat comparison
+- (synthex) results of the Opus/Sonnet repeat comparison
+- (synthex) move critical rules to the top of two more commands
+- (synthex) move the agent-launch rules to their own doc
+- (synthex) stop the Cursor runner test from flooding the machine
+- (synthex) move critical rules to the top of two commands
+- (synthex) amend the repeat-comparison design after pair 1
+- (synthex) pre-register the Opus/Sonnet repeat comparison
+
 ## [synthex 2.11.0] - 2026-12-30
 
 ### Added
