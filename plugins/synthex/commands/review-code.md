@@ -47,13 +47,15 @@ Check for a project configuration file at `@{config_path}`. If it exists, load t
 
 ### 1b. Standing Pool Discovery and Routing (FR-MMT15)
 
-If `standing_pools.enabled` is true (`.synthex/config.yaml`; falls back per D6 to the legacy `.synthex-plus/config.yaml` for one major version, printing a deprecation warning), Read `${CLAUDE_PLUGIN_ROOT}/docs/standing-pool-routing.md` and follow it; otherwise skip to Step 2. On other hosts, resolve the plugin root from `.synthex/state.json`'s `plugin_root` field and read the same file relative to it.
+If `standing_pools.enabled` is true (`.synthex/config.yaml`; falls back per D6 to the legacy `.synthex-plus/config.yaml` for one major version, printing a deprecation warning), Read `${CLAUDE_PLUGIN_ROOT}/docs/standing-pool-routing.md` and follow it; otherwise skip to Step 2. On other hosts, resolve the plugin root via `.synthex/state.json`.
 
 ---
 
 ### 1c. Sandbox-Yolo Spawn Confirmation (ADR-003 / D27 / FR-MMT21)
 
-Read `${CLAUDE_PLUGIN_ROOT}/docs/sandbox-yolo.md` and follow it. On other hosts, resolve the plugin root from `.synthex/state.json`'s `plugin_root` field and read the same file relative to it.
+**Only when an outside CLI takes part.** Decide after the pool choice (1b) and the multi-model decision below, counting external reviewers inside a routed pool. With none, skip this whole step, the no-terminal abort included. If you can't tell, run it.
+
+Read `${CLAUDE_PLUGIN_ROOT}/docs/sandbox-yolo.md` and follow it. On other hosts, resolve the plugin root via `.synthex/state.json`.
 
 **When stdin is not a TTY** (CI, scripted invocation, stdin redirected from `/dev/null`), treat as default-N and abort cleanly without prompting. This mirrors the TTY guard documented for the waiting indicator and prevents unbounded CI hangs on the unanswerable prompt. Detect non-TTY stdin before reading the prompt; do NOT block waiting for input that will never arrive.
 
@@ -65,11 +67,11 @@ Determines whether a `review-code` invocation takes the **native-only branch** (
 
 ### 8-Step Decision Order
 
-**Steps 1-3** resolve `multi_model_review` config (`.enabled`, `.per_command.review_code.enabled`, `.per_command.review_code.complexity_gate.*`) and `--multi-model`/`--no-multi-model` flags (FR-MR6; see "### Invocation Flags (FR-MR6)" below); if disabled at this point → take the **native-only branch** (today's review-code logic, byte-identical per FR-MR23).
+**Steps 1-3** resolve `multi_model_review` config (`.enabled`, `.per_command.review_code.enabled`, `.per_command.review_code.complexity_gate.*`) and `--multi-model`/`--no-multi-model` flags (FR-MR6; see "### Invocation Flags (FR-MR6)" below); if disabled at this point → take the **native-only branch**.
 
 <!-- native-only path: today's review-code logic byte-identical to baseline (FR-MR23) -->
 
-Otherwise, Read `${CLAUDE_PLUGIN_ROOT}/docs/multi-model-decision.md` and follow it for Steps 4-8. On other hosts, resolve the plugin root from `.synthex/state.json`'s `plugin_root` field and read the same file relative to it.
+Otherwise, Read `${CLAUDE_PLUGIN_ROOT}/docs/multi-model-decision.md` and follow it for Steps 4-8. On other hosts, resolve the plugin root via `.synthex/state.json`.
 
 ---
 
