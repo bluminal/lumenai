@@ -1,5 +1,7 @@
 # Standing Review Pools
 
+> **Standing review pools will be removed in the next major version.** Reviews keep working without them: `/synthex:review-code` and `/synthex:performance-audit` start fresh reviewers each time. If you rely on pools, please [open an issue](https://github.com/bluminal/lumenai/issues).
+
 Standing review pools let you keep a team of code reviewers running in the background, ready to pick up review requests immediately — no cold-start delay.
 
 When you submit a review to a standing pool, a reviewer that's already warmed up claims the task and starts working. When all reviewers finish, you get a consolidated report in the same format as `/synthex:review-code` or `/synthex:performance-audit`.
