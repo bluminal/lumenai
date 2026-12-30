@@ -1444,3 +1444,133 @@ Changes to the design:
 - Consequence for the rule: it can now be evaluated on one PRD only. A pass
   will be reported as "passes on one PRD", which by itself is not enough to
   change a default.
+
+### Results
+
+Six runs on the Synthex+ PRD, all with the plugin as of `a487003` (trimmed
+copy). Two were killed (pair 1), four completed (pairs 2 and 3). Total spend
+$54.47 of $60: $15.38 on the two killed runs, $35.32 on the four complete
+runs, $3.77 on judging. Requested and actual model and effort matched in
+every run. No run read anything outside its own copy and the trimmed plugin,
+and no completed run mentioned a budget.
+
+Every run:
+
+| Run | Side | Outcome | Full review cycles | Architect HIGH per cycle | All HIGH per cycle, duplicates merged | Architect findings: serious / overrated / wrong | Hindsight score of 12 | Cost | Time |
+|---|---|---|---|---|---|---|---|---|---|
+| plus-O1 | Opus medium | killed in cycle 2 | 2 (unfinished) | 3, 1 | 9, 3 | 3 / 1 / 0 | not graded | $8.54 | 17.0 min |
+| plus-S1 | Sonnet high | killed in cycle 2 | 2 (unfinished) | 3, 2 | 5, 3 | 5 / 0 / 0 | not graded | $6.84 | 18.3 min |
+| plus-O2 | Opus medium | completed | 3 | 3, 1, 0 | 8, 0, 0 | 3 / 1 / 0 | 10.5 | $9.49 | 21.8 min |
+| plus-S2 | Sonnet high | completed | 3 | 5, 3, 2 | 10, 6, 4 | 9 / 1 / 0 | 10.5 | $8.22 | 28.6 min |
+| plus-O3 | Opus medium | completed | 3 | 2, 1, 1 | 5, 2, 4 | 3 / 1 / 0 | 9.0 | $9.59 | 24.2 min |
+| plus-S3 | Sonnet high | completed | 3 | 6, 2, 2 | 9, 0, 0 | 8 / 2 / 0 | 11.0 | $8.01 | 28.1 min |
+
+Notes on the table:
+
+- No run raised a CRITICAL finding. All four complete runs used all three
+  cycles; one on each side still had HIGH findings in the last cycle
+  (plus-S2 and plus-O3, four each after merging).
+- Hindsight item P6 (build team-implement first) was missed by all four.
+  Every plan chose to ship the review team first, so this item probably
+  measures a design preference, not a gap.
+- Times for pairs 2 and 3 overlap a period when another job was slowing this
+  machine, so treat them as rough. Cost and quality are not affected.
+- The pair-1 runs had the driver on Fable for their last ten turns (see the
+  finding below), so their costs are not comparable with pairs 2 and 3.
+
+Blind preference between final plans, same pair, both orders:
+
+| Pair | Opus judge | Sonnet judge |
+|---|---|---|
+| 2 (plus-O2 against plus-S2) | Sonnet plan in both orders, slight | named the second plan in both orders: counted as a tie |
+| 3 (plus-O3 against plus-S3) | Opus plan in both orders, slight | Opus plan in both orders, slight |
+
+The Sonnet judge followed position in one of its two pairs, which is not
+"more than half", so it was kept. Counted verdicts: Opus plan 2, Sonnet
+plan 1, tie 1. No verdict was "clear".
+
+Spread between runs of the same side (complete runs only): Opus cost $9.49
+to $9.59, Sonnet $8.01 to $8.22; hindsight Opus 9.0 to 10.5, Sonnet 10.5 to
+11.0; the judges preferred a different side in each pair.
+
+**The rule, applied as fixed above** (one PRD, two complete runs per side):
+
+| | Condition | Result |
+|---|---|---|
+| a | No Sonnet run fails unless Opus fails the same way | pass: the only failures are the pair killed together by the ceilings |
+| b | Hindsight mean within 0.5 of Opus; no item lost | pass: Sonnet 10.75, Opus 9.75 |
+| c | Opus not preferred in more than two thirds of counted verdicts; no "clear" Opus sweep | pass: 2 of 4 |
+| d | Wrong findings within 10 points; wrong or overrated at most 25% | pass: none wrong on either side; overrated 3 of 20 (15%) for Sonnet, 2 of 8 (25%) for Opus |
+| e | Review cycles within 0.5 | pass: 3.0 and 3.0 |
+| f | Sonnet cheaper on average | pass: $8.12 against $9.54 |
+
+**Verdict: Sonnet at high passes on one PRD.** By the amendment this is not
+enough on its own to change a default.
+
+What the result shows:
+
+- On this task Sonnet at high was not worse than Opus at medium by any
+  measure fixed in advance, in four complete runs and the earlier capped
+  pair.
+- The saving is small: 15% end to end ($1.42 a run), not the 46% to 54% of
+  the single-review cases and not the 25% of the capped pair. The Opus
+  driver and the other reviewers cost the same on both sides, the Sonnet
+  product manager writes more, and the Sonnet architect raises more than
+  twice as many HIGH findings (10 a run against 4), which the product
+  manager then has to work through. Most of them were graded serious, so
+  this is extra diligence, not noise, but it is paid for in tokens and time.
+- Sonnet runs took about a quarter longer (28 against 23 minutes), with the
+  timing caveat above.
+- Without a visible cost cap both sides always used the third review cycle.
+  A full run of this command on a 58 KB PRD costs $8 to $10.
+
+What it cannot show:
+
+- Anything about a second project. The second PRD was dropped for cost.
+- Variance. Two complete runs per side give a range; the judges already
+  disagree between the two pairs.
+- Whether either plan is good in practice. No plan was executed, the
+  hindsight list is partly answered by the PRD and by what today's models
+  know about Claude Code, and both sides scored high on it.
+- Anything about the command drivers on Sonnet. No money was left for that.
+
+**Recommendation: keep Opus at medium as the default and leave Sonnet at
+high as the opt-in `economy` tier.** The evidence no longer argues against
+Sonnet on quality, but the measured saving (15%, with a slower run) is too
+small to justify changing a default on one project. If the default is to be
+revisited, the money is better spent on the driver, which is the largest
+fixed cost in both arms.
+
+### Finding: a command's `model:` is lost after a background notification
+
+Observed twice, in `plus-O1` and `plus-S1` (Claude Code 2.1.358, headless).
+
+- `write-implementation-plan` has `model: opus` in its frontmatter. The
+  machine's default model is Fable 5.2, and the runs were started without
+  `--model`.
+- Each main transcript shows 26 or 27 assistant records on
+  `claude-opus-5-6`. The driver then messaged the product manager, which was
+  working in the background, and ended its turn to wait.
+- When the product manager finished, a `<task-notification>` started a new
+  turn. Every assistant record after it (10 in each run) is on
+  `claude-fable-5-2`. That part cost $2.35 and $2.41.
+- The four later runs were started with `--model opus`. Each received three
+  such notifications and stayed on `claude-opus-5-6` throughout.
+
+So a command's `model:` applies to the turn the command starts. A later turn
+started by a background-task notification runs on the session's model. A
+user whose session model is Sonnet would have the second half of an "Opus"
+command driven by Sonnet, and a user on Fable pays twice the Opus rate for
+it. The first real-project check did not hit this because its drivers
+waited for the product manager inside the same turn.
+
+To reproduce: set a default model different from the command's (for example
+`"model": "fable"` in settings); run a plugin command with `model: opus`
+that starts a sub-agent in the background, or messages one that is running,
+and then ends its turn; let the sub-agent finish; read `message.model` on
+the assistant records after the `<task-notification>` in the session
+transcript under `~/.claude/projects/`.
+
+Not changed here. Options to consider: start sessions on the model the
+command expects, or have the long-running commands tell the driver to wait
+for sub-agents in the same turn.
