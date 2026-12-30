@@ -1,14 +1,13 @@
 # Synthex — Project Configuration
 #
-# This is the default configuration for the Synthex plugin.
-# To customize for your project, copy this file to:
+# These are the default settings of the Synthex plugin, and the full
+# reference. To change a setting for your project, add just that setting to
 #   .synthex/config.yaml
-# in your project root.
+# in your project root. The `init` command creates that file.
 #
-# You only need to include sections you want to override.
-# Unspecified values use the defaults shown here.
-#
-# To create this file automatically, run the `init` command.
+# Do not copy this whole file into a project: every copied value overrides
+# your personal settings, and a copied `multi_model_review.enabled: false`
+# switches multi-model review off even if you turned it on for yourself.
 #
 # Where settings can live, highest precedence first (mirrors Claude Code's
 # settings precedence, so project settings beat personal ones):

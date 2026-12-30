@@ -148,7 +148,7 @@ Agents focused on understanding users, measuring outcomes, and driving improveme
 | Command | Purpose | Agents Orchestrated |
 |---------|---------|-------------------|
 | `/init` | Initialize project configuration and directories. Delegates the multi-model review sub-step to `/configure-multi-model`. | -- |
-| `/configure-multi-model` | Re-runnable wizard for the `multi_model_review` config block. Detects CLIs, runs auth checks, surfaces three options, shows FR-MR27 data-transmission warning. Idempotent. | -- |
+| `/configure-multi-model` | Re-runnable wizard for the `multi_model_review` config block. Detects CLIs, runs auth checks, surfaces four options (one of them keeps it off in this project, whatever your personal settings say), shows FR-MR27 data-transmission warning. Idempotent. | -- |
 | `/dismiss-upgrade-nudge` | Silence the SessionStart upgrade nudge for this project. No arguments; idempotent. | -- |
 | `/loop` | Generic looping primitive — loops a prompt (literal or file) until a completion promise is emitted or `--max-iterations` is reached. See "Native Looping" below. | -- |
 | `/list-loops` | Enumerate running and recently-terminal loops in the project. Read-only. | -- |

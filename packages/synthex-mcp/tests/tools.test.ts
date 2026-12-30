@@ -8,6 +8,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { mkdtemp, rm, access, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { tmpdir } from "node:os";
+import { parse as parseYaml } from "yaml";
 
 describe("MCP tools", () => {
   let client: Client;
@@ -57,7 +58,9 @@ describe("MCP tools", () => {
       // Config file should exist
       const configPath = resolve(tmpDir, ".synthex", "config.yaml");
       const config = await readFile(configPath, "utf-8");
-      expect(config).toContain("implementation_plan:");
+      // The starter must set nothing: a copied default would override the
+      // user's personal settings.
+      expect(parseYaml(config)).toBeNull();
 
       // Directories should exist
       const dirs = [

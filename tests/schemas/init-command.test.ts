@@ -312,3 +312,29 @@ describe('Init Command — Workflow Step Ordering', () => {
     expect(gitignorePos).toBeGreaterThan(concurrentPos);
   });
 });
+
+// ── Short Starter Config ─────────────────────────────────────────
+
+describe('Init Command — writes a short starter, not a copy of the defaults', () => {
+  const markdown = loadInitCommand();
+
+  it('Step 2 and its no-shell fallback use the project template and forbid copying defaults.yaml', () => {
+    const step = extractWorkflowStep(markdown, 2, 'Create Configuration File')!;
+    const fallback = step.slice(step.indexOf('**Fallback'));
+    expect(step).toContain('config/project-template.yaml');
+    expect(fallback).toContain("load the plugin's `config/project-template.yaml`");
+    expect(fallback).toContain('Never copy `config/defaults.yaml` into the project');
+  });
+
+  it('Step 3e adds the concurrent_tasks blocks when they are missing', () => {
+    const update = extractSubStep(markdown, '3e. Update the Config File')!;
+    expect(update).toMatch(/If the block is missing .* add it at the end of the file/);
+    expect(update).toContain('Never add a second block with the same name');
+    expect(update).toMatch(/chose \*\*Default\*\* and the file has neither key, write nothing/);
+  });
+
+  it('no shipped text tells users to copy the whole defaults file', () => {
+    expect(loadDefaultsYaml()).not.toMatch(/copy this file to/);
+    expect(loadDefaultsYaml()).toContain('Do not copy this whole file into a project');
+  });
+});
