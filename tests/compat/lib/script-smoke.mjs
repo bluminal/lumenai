@@ -596,6 +596,42 @@ function writeAuditHappyPathCase(ctx) {
   assert(existsSync(parsed.path), `write-audit.mjs reported ${parsed.path} but it does not exist`);
 }
 
+// scripts/clean-config.mjs — init.md Step 1a. A node script like write-audit.mjs;
+// without node, init says the check could not run and changes nothing.
+function cleanConfigCase(ctx) {
+  const pathDir = ctx.buildRestrictedPath(true);
+  const configPath = join(ctx.workDir, '.synthex', 'config.yaml');
+  mkdirSync(join(ctx.workDir, '.synthex'), { recursive: true });
+  const old = '# Synthex — Project Configuration\nreview_loops:\n  max_cycles: 2\ncode_review:\n  max_diff_lines: 900\n';
+  writeFileSync(configPath, old);
+  const run = (...args) =>
+    spawnSync(join(pathDir, 'node'), [ctx.scriptAbsPath, ...args], {
+      cwd: ctx.workDir,
+      env: { PATH: pathDir, CLAUDE_PROJECT_DIR: ctx.workDir },
+      encoding: 'utf8',
+      timeout: 20_000,
+    });
+  const listed = run();
+  assert(listed.status === 0, `clean-config.mjs exited ${listed.status}: ${listed.stderr}`);
+  assert(readFileSync(configPath, 'utf8') === old, 'clean-config.mjs changed the file without --apply');
+  const applied = run('--apply');
+  assert(applied.status === 0, `clean-config.mjs --apply exited ${applied.status}: ${applied.stderr}`);
+  const cleaned = readFileSync(configPath, 'utf8');
+  assert(!/max_cycles: 2/.test(cleaned) && /max_diff_lines: 900/.test(cleaned), `unexpected result: ${cleaned}`);
+  assert(readFileSync(`${configPath}.bak`, 'utf8') === old, 'clean-config.mjs did not save the old file');
+}
+
+function cleanConfigWithoutNodeCase(ctx) {
+  const pathDir = ctx.buildRestrictedPath(false);
+  const result = spawnSync(join(pathDir, 'bash'), ['-c', `node "${ctx.scriptAbsPath}" --apply`], {
+    cwd: ctx.workDir,
+    env: { PATH: pathDir, CLAUDE_PROJECT_DIR: ctx.workDir },
+    encoding: 'utf8',
+    timeout: 20_000,
+  });
+  assert(result.status === 127, `expected "command not found" (127) without node, got ${result.status}`);
+}
+
 function writeAuditNodeGuardFallbackCase(ctx) {
   const pathDir = ctx.buildRestrictedPath(false);
   const bash = join(pathDir, 'bash');
@@ -1381,6 +1417,10 @@ export const SMOKE_CASES = {
       name: 'missing jq/node fallback: same scaffold plus an idempotent no-op second run',
       run: (ctx) => initScaffoldIdempotentCase(ctx, false),
     },
+  ],
+  'scripts/clean-config.mjs': [
+    { name: 'happy path: lists without changing, then cleans and saves a backup (node present)', run: (ctx) => cleanConfigCase(ctx) },
+    { name: 'missing node fallback: the call fails cleanly, so init skips the clean-up', run: (ctx) => cleanConfigWithoutNodeCase(ctx) },
   ],
   'scripts/write-audit.mjs': [
     {

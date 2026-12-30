@@ -41,6 +41,7 @@ import {
   readFileSync,
   symlinkSync,
   existsSync,
+  lstatSync,
   statSync,
 } from 'fs';
 import { tmpdir } from 'os';
@@ -243,7 +244,7 @@ describe('init-scaffold.sh (FR-HM26, Task 39)', () => {
         expect(readFileSync(configPath, 'utf-8')).toBe('user_override: true\n');
       });
 
-      it('overwrites an existing config with the starter when --force is given', () => {
+      it('overwrites an existing config with the starter when --force is given, and saves the old one', () => {
         const pathDir = restrictedPath(includeNode);
         run([], pathDir);
 
@@ -256,6 +257,25 @@ describe('init-scaffold.sh (FR-HM26, Task 39)', () => {
 
         const written = readFileSync(configPath);
         expect(written.equals(TEMPLATE_CONTENT)).toBe(true);
+        expect(readFileSync(`${configPath}.bak`, 'utf-8')).toBe('user_override: true\n');
+
+        writeFileSync(configPath, 'second: true\n');
+        run(['--force'], pathDir);
+        expect(readFileSync(`${configPath}.bak`, 'utf-8')).toBe('user_override: true\n');
+        expect(readFileSync(`${configPath}.bak.1`, 'utf-8')).toBe('second: true\n');
+      });
+
+      it('keeps a symlinked config a symlink', () => {
+        const pathDir = restrictedPath(includeNode);
+        const real = join(projectDir, 'shared.yaml');
+        const configPath = join(projectDir, '.synthex', 'config.yaml');
+        writeFileSync(real, 'user_override: true\n');
+        mkdirSync(join(projectDir, '.synthex'));
+        symlinkSync(real, configPath);
+        run(['--force'], pathDir);
+        expect(lstatSync(configPath).isSymbolicLink()).toBe(true);
+        expect(readFileSync(real).equals(TEMPLATE_CONTENT)).toBe(true);
+        expect(readFileSync(`${configPath}.bak`, 'utf-8')).toBe('user_override: true\n');
       });
 
       it('leaves pre-existing document directories untouched (does not re-report them)', () => {

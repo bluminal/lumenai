@@ -18,9 +18,10 @@
 #   config_path   Where to write the project config, relative to the
 #                 project root unless given as an absolute path.
 #                 Default: .synthex/config.yaml
-#   --force       Overwrite an existing config file with the starter. Used
-#                 only when init.md Step 1's "reset to defaults" choice is
-#                 picked — never the default behavior.
+#   --force       Overwrite an existing config file with the starter, after
+#                 saving it as <config_path>.bak (.bak.1, .bak.2 ... if taken).
+#                 Used only when init.md Step 1's "reset to defaults" choice
+#                 is picked — never the default behavior.
 #
 # Idempotent: without --force, an existing config file is left untouched
 # (exit 0, nothing printed for it) — running this script twice in a row is
@@ -69,7 +70,8 @@
 #   3 - refused: the config path resolves inside the plugin root (the
 #       plugin's own files, everything in config/ included, are read-only).
 #   5 - writability check failed for the config file's directory or a
-#       document directory (mirrors loop-step.sh's check-writable contract).
+#       document directory (mirrors loop-step.sh's check-writable contract),
+#       or the --force backup could not be written (nothing is overwritten).
 
 set -u
 
@@ -177,6 +179,15 @@ fail_writability() {
   exit 5
 }
 
+# Puts a finished temp file in place. A symlinked config stays a symlink.
+replace_config() {
+  if [ -L "$CONFIG_PATH" ]; then
+    cat "$1" > "$CONFIG_PATH" && rm -f "$1"
+  else
+    mv -f "$1" "$CONFIG_PATH"
+  fi
+}
+
 # --------------------------------------------------------------------------
 # 1. Config file — idempotent unless --force.
 # --------------------------------------------------------------------------
@@ -188,9 +199,19 @@ if [ -e "$CONFIG_PATH" ] && [ "$FORCE" != "1" ]; then
   : # Idempotent: never overwrite an existing config without --force.
 else
   check_writable_dir "$CONFIG_DIR" || fail_writability "$CONFIG_DIR"
+  if [ -e "$CONFIG_PATH" ]; then
+    BACKUP_PATH="$CONFIG_PATH.bak"
+    n=0
+    while [ -e "$BACKUP_PATH" ]; do
+      n=$((n + 1))
+      BACKUP_PATH="$CONFIG_PATH.bak.$n"
+    done
+    (umask 077; cat "$CONFIG_PATH" > "$BACKUP_PATH") 2>/dev/null || { rm -f "$BACKUP_PATH" 2>/dev/null; fail_writability "$BACKUP_PATH"; }
+    echo "Saved the old config as $BACKUP_PATH"
+  fi
   TMP_PATH="$CONFIG_PATH.tmp.$$"
   if cat "$TEMPLATE_PATH" > "$TMP_PATH" 2>/dev/null; then
-    mv -f "$TMP_PATH" "$CONFIG_PATH"
+    replace_config "$TMP_PATH"
     echo "Created $CONFIG_REL"
   else
     echo "init-scaffold: failed to read $TEMPLATE_PATH" >&2
@@ -275,7 +296,7 @@ if [ -f "$CONFIG_PATH" ]; then
   elif [ "$DETECTED_CONVENTION" != "auto" ] && [ "$CONFIG_HEAD" = "$TEMPLATE_HEAD" ] \
     && ! grep -Eq "^[\"']?git[\"']?[[:space:]]*:" "$CONFIG_PATH" 2>/dev/null; then
     { cat "$CONFIG_PATH" && printf '\ngit:\n  commit_convention: %s\n' "$DETECTED_CONVENTION"; } > "$GCC_TMP" 2>/dev/null \
-      && mv -f "$GCC_TMP" "$CONFIG_PATH" 2>/dev/null
+      && replace_config "$GCC_TMP" 2>/dev/null
   fi
   rm -f "$GCC_TMP" 2>/dev/null
 fi
