@@ -64,8 +64,8 @@ describe('Task 31 (FR-HM15, D29): Model Resolution paragraph', () => {
     expect(idxFrontmatter).toBeGreaterThan(idxProfile);
   });
 
-  it('states overrides are applied via the Agent tool per-call model override on Claude Code, advisory elsewhere', () => {
-    expect(CANONICAL_PARAGRAPH).toMatch(/Agent tool's per-call `model` override/);
+  it('states overrides are applied via the Agent tool per-call model and effort parameters on Claude Code, advisory elsewhere', () => {
+    expect(CANONICAL_PARAGRAPH).toMatch(/Agent tool's per-call `model` and `effort` parameters/);
     expect(CANONICAL_PARAGRAPH).toMatch(/advisory only/);
   });
 
@@ -173,13 +173,9 @@ describe('Task 31 (D29): profiles.economy/profiles.premium deltas', () => {
     expect(Object.keys(cfg.models.profiles.economy).sort()).toEqual(['architect', 'product-manager']);
   });
 
-  it('profiles.premium names product-manager, architect, and security-reviewer', async () => {
+  it('profiles.premium names only security-reviewer (ADR-001 amendment 2026-12-30)', async () => {
     const cfg = await loadDefaultsYaml();
-    expect(Object.keys(cfg.models.profiles.premium).sort()).toEqual([
-      'architect',
-      'product-manager',
-      'security-reviewer',
-    ]);
+    expect(Object.keys(cfg.models.profiles.premium)).toEqual(['security-reviewer']);
   });
 
   it('every agent named in profiles.economy/profiles.premium exists under plugins/synthex/agents/', async () => {
@@ -210,11 +206,9 @@ describe('Task 31 (D29): profiles.economy/profiles.premium deltas', () => {
     expect(cfg.models.profiles.economy['architect']).toEqual({ model: 'opus', effort: 'medium' });
   });
 
-  it('premium moves product-manager/architect to fable at effort: xhigh, security-reviewer to sonnet xhigh', async () => {
+  it('premium moves security-reviewer to opus at effort: high and leaves product-manager/architect on their frontmatter', async () => {
     const cfg = await loadDefaultsYaml();
-    expect(cfg.models.profiles.premium['product-manager']).toEqual({ model: 'fable', effort: 'xhigh' });
-    expect(cfg.models.profiles.premium['architect']).toEqual({ model: 'fable', effort: 'xhigh' });
-    expect(cfg.models.profiles.premium['security-reviewer']).toEqual({ model: 'sonnet', effort: 'xhigh' });
+    expect(cfg.models.profiles.premium['security-reviewer']).toEqual({ model: 'opus', effort: 'high' });
   });
 
   it('the advisory hosts.<harness>.models map exists for opencode, gemini, and codex', async () => {

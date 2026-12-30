@@ -58,8 +58,9 @@ review_loops:
 # "Model Resolution" paragraph): --profile flag > models.agents.<name>
 # > models.profile delta > the agent's own frontmatter — which IS the
 # "balanced" tier (Task 30, FR-HM14 PR-B, pinned it there directly).
-# Applied via the Agent tool's per-call `model` override on Claude
-# Code; advisory only on other hosts (see hosts.<harness>.models
+# Applied via the Agent tool's per-call `model` and `effort`
+# parameters on Claude Code (both verified in a live run, ADR-001
+# amendment 2026-12-30); advisory only on other hosts (see hosts.<harness>.models
 # below). Standing-pool routing is unaffected: pools never re-spawn,
 # so a profile change reaches only freshly spawned agents.
 # -------------------------------------------------------------------
@@ -97,27 +98,21 @@ models:
         model: opus     # unchanged
         effort: medium  # was: high
 
-    # Quality-optimized tier. product-manager and architect move to
-    # Fable ("fable" is the latest-release model alias — Fable 5.1 as
-    # of this writing, confirmed directly against `claude --help`'s
-    # model-alias table, so the full id `claude-fable-5-1` is not
-    # required) at effort: xhigh. security-reviewer stays on sonnet
-    # but moves to effort: xhigh for maximum scrutiny on the security
-    # gate.
+    # Quality-optimized tier (ADR-001 amendment 2026-12-30). Only the
+    # security gate moves: security-reviewer goes from sonnet to opus
+    # at the same effort. product-manager and architect are NOT
+    # listed: they already run on opus at effort: high in the balanced
+    # tier, and Fable (the `fable` alias, Fable 5.2 at the time of
+    # the amendment) at twice the price did not beat Opus on any
+    # case in the tier sweep (docs/testing.md, "Tier sweep").
     premium:
-      product-manager:
-        model: fable    # was: opus
-        effort: xhigh   # was: high
-      architect:
-        model: fable    # was: opus
-        effort: xhigh   # was: high
       security-reviewer:
-        model: sonnet   # unchanged
-        effort: xhigh   # was: high
+        model: opus     # was: sonnet
+        effort: high    # same as frontmatter
 
   # Advisory outside Claude Code (FR-HM15). Claude Code applies
   # models.agents/models.profile directly via the Agent tool's
-  # per-call model override and ignores this map entirely. A host
+  # per-call model/effort and ignores this map entirely. A host
   # that exposes its own per-subagent model selection MAY translate a
   # tier name to a host-native model id via this table; a host that
   # does not just runs every subagent on the session's default model.
