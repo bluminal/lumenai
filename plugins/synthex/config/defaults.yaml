@@ -126,7 +126,7 @@ models:
     opencode:
       # `provider/model` form (OpenCode's own model-selection syntax).
       models:
-        economy: anthropic/claude-haiku-5
+        economy: anthropic/claude-haiku-5-5
         balanced: anthropic/claude-sonnet-5
         premium: anthropic/claude-opus-5-5
     gemini:
