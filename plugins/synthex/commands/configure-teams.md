@@ -23,6 +23,8 @@ Per D11 (docs/plans/harness-modernization.md), this command is **ungated** — u
 
 ## Workflow
 
+Before the first step, print this notice once, then continue: "Standing review pools will be removed in the next major version of Synthex. Reviews keep working without them: /synthex:review-code and /synthex:performance-audit start fresh reviewers each time. If you rely on pools, please say so at https://github.com/bluminal/lumenai/issues."
+
 ### 0. Re-entry Check (idempotency)
 
 Read `@{config_path}` (default `.synthex/config.yaml`). If it does not exist or has no `standing_pools` key, also check the legacy `.synthex-plus/config.yaml` for one, per the D6 fallback (kept for one major version with a deprecation warning): if THAT file has a `standing_pools` block, treat this as re-entry (surface its current settings per the table below) rather than fresh configuration — but any write in Step 4 still always targets `.synthex/config.yaml` (D23), never the legacy file.
