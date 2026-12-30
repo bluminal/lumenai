@@ -70,16 +70,24 @@ function makeFinding(severity, title, location, rule, issue, fix) {
 function parseDocument(text) {
   const lines = text.split('\n');
   const fenced = new Array(lines.length).fill(false);
-  let depth = 0;
+  // A stack rather than a counter, so a bare ``` opens a block, a ~~~ block
+  // counts, and a longer fence (````markdown) is not closed by a shorter one
+  // inside it. An info string inside an open block still nests, which keeps
+  // ```markdown wrapping ```mermaid readable the way authors write it.
+  const open = [];
   lines.forEach((line, i) => {
-    const fence = line.match(/^\s*```(\S*)/);
-    if (fence) {
-      fenced[i] = true;
-      depth += fence[1] ? 1 : -1;
-      if (depth < 0) depth = 0;
+    const fence = line.match(/^ {0,3}(`{3,}|~{3,})\s*(\S*)/);
+    const top = open[open.length - 1];
+    if (!fence) {
+      fenced[i] = open.length > 0;
       return;
     }
-    fenced[i] = depth > 0;
+    fenced[i] = true;
+    const mark = { char: fence[1][0], length: fence[1].length };
+    if (!top) open.push(mark);
+    else if (mark.char !== top.char) return; // the other fence character is content
+    else if (fence[2]) open.push(mark);
+    else if (mark.length >= top.length) open.pop();
   });
 
   const headings = [];
@@ -284,8 +292,11 @@ function lintRequirements(doc, findings, opts) {
     const nextHeading = doc.headings.find((h) => h.lineIndex > i && h.level <= 3);
     const end = Math.min(next ? next.i : doc.lines.length, nextHeading ? nextHeading.lineIndex : doc.lines.length);
     const block = doc.lines.slice(i, end).join('\n');
+    // Tags and the Source line are read from prose only: a tag quoted inside a
+    // code sample is not a claim about this requirement.
+    const prose = doc.lines.slice(i, end).filter((_, k) => !doc.fenced[i + k]).join('\n');
 
-    const tags = [...block.matchAll(TAG_RE)].map((m) => m[1]);
+    const tags = [...prose.matchAll(TAG_RE)].map((m) => m[1]);
     if (tags.length === 0) {
       findings.push(
         makeFinding(
@@ -310,7 +321,7 @@ function lintRequirements(doc, findings, opts) {
       );
     }
 
-    const sourceLine = block.match(/^\*\*Source:\*\*\s*(.+)$/m);
+    const sourceLine = prose.match(/^\*\*Source:\*\*\s*(.+)$/m);
     if (!sourceLine) {
       findings.push(
         makeFinding(
@@ -557,7 +568,7 @@ function main() {
 
   let text;
   try {
-    text = readFileSync(opts.path, 'utf8');
+    text = readFileSync(opts.path, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
   } catch (err) {
     process.stderr.write(`lint-prd: cannot read ${opts.path} — ${err.message}\n`);
     process.exit(1);
@@ -599,4 +610,4 @@ function main() {
   process.exit(counts.CRITICAL > 0 || counts.HIGH > 0 ? 2 : 0);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+main();

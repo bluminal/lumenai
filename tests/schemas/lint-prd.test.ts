@@ -12,7 +12,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -334,6 +334,47 @@ describe('lint-prd.mjs', () => {
       const { report } = run(cleanPrd());
       expect(report!.checks_skipped.some((s) => s.includes('measurable-success'))).toBe(true);
       expect(report!.checks_skipped.some((s) => s.includes('reconciliation record'))).toBe(true);
+    });
+  });
+
+  describe('Input the linter must not misread', () => {
+    const FR = '## 4. Functional Requirements';
+    const sample = (open: string, close: string) =>
+      cleanPrd().replace(FR, ['Format sample:', open, '#### FR-99: Example only', 'legend: `[A]` assumed', close, '', FR].join('\n'));
+
+    it.each([
+      ['a bare fence', '```', '```'],
+      ['a tagged fence', '```text', '```'],
+      ['a tilde fence', '~~~', '~~~'],
+      ['a four-backtick fence holding a three-backtick one', '````markdown\n```mermaid\ngraph LR\n```', '````'],
+    ])('[T] ignores a requirement heading and a tag inside %s', (_name, open, close) => {
+      const { status, report } = run(sample(open, close));
+      expect(report?.findings).toEqual([]);
+      expect(status).toBe(0);
+    });
+
+    it('[T] does not count a tag quoted in a code sample inside a requirement', () => {
+      const fr = ['#### FR-1: Bulk export `[U]`', '**Source:** confirmed in the interview', '```', 'legend: `[A]` assumed', '```', '**Acceptance Criteria:**', '- Exports 10k rows under 5s'].join('\n');
+      expect(run(cleanPrd({ fr })).report?.findings).toEqual([]);
+    });
+
+    it('[T] reads Windows line endings and a byte-order mark as the same document', () => {
+      expect(run(cleanPrd().replace(/\n/g, '\r\n')).report?.findings).toEqual([]);
+      expect(run(`\uFEFF${cleanPrd()}`).report?.findings).toEqual([]);
+    });
+
+    it('[T] still reports when invoked through a symlinked path or a path with a space', () => {
+      // A silent exit 0 here reads as "passed" to the calling command.
+      const dir = mkdtempSync(join(tmpdir(), 'lint-prd-path-'));
+      mkdirSync(join(dir, 'plugin root'));
+      copyFileSync(SCRIPT, join(dir, 'plugin root', 'lint-prd.mjs'));
+      symlinkSync(join(dir, 'plugin root'), join(dir, 'link'));
+      writeFileSync(join(dir, 'doc.md'), cleanPrd({ fr: '#### FR-1: Untagged\n**Acceptance Criteria:**\n- specific thing' }));
+      for (const script of [join(dir, 'plugin root', 'lint-prd.mjs'), join(dir, 'link', 'lint-prd.mjs')]) {
+        const r = spawnSync(process.execPath, [script, join(dir, 'doc.md')], { encoding: 'utf8' });
+        expect(r.status).toBe(2);
+        expect((JSON.parse(r.stdout) as Report).passed).toBe(false);
+      }
     });
   });
 });
