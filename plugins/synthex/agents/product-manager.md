@@ -114,10 +114,10 @@ graph LR
 ## 8. Assumptions & Constraints
 [What we're assuming, what limits us]
 
-## 8. Open Questions
+## 9. Open Questions
 [Anything unresolved. A question belongs here rather than being answered by invention.]
 
-## 9. Source Map
+## 10. Source Map
 | Document | Contributed |
 |----------|-------------|
 | [path or URL] | [which requirements came from it, or `none`] |

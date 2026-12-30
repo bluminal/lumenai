@@ -149,8 +149,8 @@ describe('PRD authoring', () => {
       expect(pm).toMatch(/\*\*Provenance:\*\* `\[S\]` sourced/);
       expect(pm).toMatch(/#### FR-\[ID\]: \[Requirement Title\] `\[S\]`/);
       expect(pm).toMatch(/\*\*Source:\*\* \[document and location/);
-      expect(pm).toMatch(/^## 8\. Open Questions$/m);
-      expect(pm).toMatch(/^## 9\. Source Map$/m);
+      expect(pm).toMatch(/^## 9\. Open Questions$/m);
+      expect(pm).toMatch(/^## 10\. Source Map$/m);
     });
 
     it('PRD template keeps every upstream section and its number', () => {
@@ -158,11 +158,12 @@ describe('PRD authoring', () => {
       const sections = [
         '## 1. Vision & Purpose',
         '## 2. Target Users / Personas',
-        '## 3. Functional Requirements',
-        '## 4. Non-Functional Requirements',
-        '## 5. Out of Scope',
-        '## 6. Success Metrics',
-        '## 7. Assumptions & Constraints',
+        '## 3. Current and Target State',
+        '## 4. Functional Requirements',
+        '## 5. Non-Functional Requirements',
+        '## 6. Out of Scope',
+        '## 7. Success Metrics',
+        '## 8. Assumptions & Constraints',
       ];
       for (const s of sections) expect(pm, `template lost "${s}"`).toMatch(new RegExp(`^${s.replace(/[.&/]/g, '\\$&')}$`, 'm'));
     });

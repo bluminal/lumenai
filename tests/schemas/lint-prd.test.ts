@@ -54,29 +54,44 @@ function cleanPrd(overrides: { fr?: string } = {}): string {
     '## 2. Target Users / Personas',
     'Finance ops.',
     '',
-    '## 3. Functional Requirements',
+    '## 3. Current and Target State',
+    '**Today**',
+    '```mermaid',
+    'graph LR',
+    '  A[Client] --> B[API]',
+    '```',
+    '*Read off: the codebase*',
+    '',
+    '**Once delivered**',
+    '```mermaid',
+    'graph LR',
+    '  A[Client] --> B[API]',
+    '  B --> C[Cache]',
+    '```',
+    '',
+    '## 4. Functional Requirements',
     overrides.fr ??
       ['#### FR-1: Bulk export `[U]`', '**Source:** confirmed in the interview', '**Acceptance Criteria:**', '- Exports 10k rows under 5s'].join('\n'),
     '',
-    '## 4. Non-Functional Requirements',
+    '## 5. Non-Functional Requirements',
     '#### NFR-1: Latency `[D]`',
     '**Source:** package.json, the existing p95 budget',
     '**Acceptance Criteria:**',
     '- p95 under 300ms',
     '',
-    '## 5. Out of Scope',
+    '## 6. Out of Scope',
     'Invoicing.',
     '',
-    '## 6. Success Metrics',
+    '## 7. Success Metrics',
     'Adoption above 40%.',
     '',
-    '## 7. Assumptions & Constraints',
+    '## 8. Assumptions & Constraints',
     'None.',
     '',
-    '## 8. Open Questions',
+    '## 9. Open Questions',
     'None.',
     '',
-    '## 9. Source Map',
+    '## 10. Source Map',
     '| Document | Contributed |',
     '|----------|-------------|',
     '| notes/kickoff.md | FR-1 |',
@@ -275,8 +290,8 @@ describe('lint-prd.mjs', () => {
     it('[T] Vision / Out of Scope / Success Metrics are each required', () => {
       for (const [heading, label] of [
         ['## 1. Vision & Purpose\nMake the thing legible.\n', 'Missing Vision & Purpose'],
-        ['## 5. Out of Scope\nInvoicing.\n', 'Missing Out of Scope'],
-        ['## 6. Success Metrics\nAdoption above 40%.\n', 'Missing Success Metrics'],
+        ['## 6. Out of Scope\nInvoicing.\n', 'Missing Out of Scope'],
+        ['## 7. Success Metrics\nAdoption above 40%.\n', 'Missing Success Metrics'],
       ]) {
         const { report } = run(cleanPrd().replace(heading, ''));
         expect(has(report, 'HIGH', label), label).toBe(true);
@@ -290,7 +305,7 @@ describe('lint-prd.mjs', () => {
     });
 
     it('[T] a missing Open Questions section is MEDIUM', () => {
-      const { report } = run(cleanPrd().replace('## 8. Open Questions\nNone.\n', ''));
+      const { report } = run(cleanPrd().replace('## 9. Open Questions\nNone.\n', ''));
       expect(has(report, 'MEDIUM', 'Missing Open Questions')).toBe(true);
     });
 
@@ -304,7 +319,7 @@ describe('lint-prd.mjs', () => {
     });
 
     it('[T] non-contiguous numbering is MEDIUM', () => {
-      const { report } = run(cleanPrd().replace('## 4. Non-Functional Requirements', '## 7. Non-Functional Requirements'));
+      const { report } = run(cleanPrd().replace('## 5. Non-Functional Requirements', '## 7. Non-Functional Requirements'));
       expect(has(report, 'MEDIUM', 'not contiguous')).toBe(true);
     });
 

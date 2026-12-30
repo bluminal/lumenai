@@ -93,6 +93,8 @@ describe('System-change diagrams', () => {
         '6. Out of Scope',
         '7. Success Metrics',
         '8. Assumptions & Constraints',
+        '9. Open Questions',
+        '10. Source Map',
       ]);
     });
 
