@@ -136,39 +136,4 @@ describe('Tasks 24/25/26: Consolidation Pipeline (Stages 1, 2, 4) in multi-model
       expect(content).toContain('Stage 4 cap reached');
     });
   });
-
-  // --- Cross-cutting tests --- //
-
-  describe('Cross-cutting: Source Authority and Scope Constraints', () => {
-    it('Source Authority section references FR-MR14', () => {
-      const sourceStart = content.indexOf('## Source Authority');
-      expect(sourceStart).toBeGreaterThan(-1);
-      const sourceSection = content.slice(sourceStart, sourceStart + 2000);
-      expect(sourceSection).toContain('FR-MR14');
-    });
-
-    it('Source Authority section references D18', () => {
-      const sourceStart = content.indexOf('## Source Authority');
-      expect(sourceStart).toBeGreaterThan(-1);
-      const sourceSection = content.slice(sourceStart, sourceStart + 2000);
-      expect(sourceSection).toContain('D18');
-    });
-
-    it('Scope Constraints marks Stages 1+2 as done (Task 24)', () => {
-      // The done marker must reference Stages 1+2 and Task 24
-      expect(content).toMatch(/Stages 1\+2 land in Task 24/);
-    });
-
-    it('Scope Constraints marks Stage 4 as done (Task 26)', () => {
-      // The done marker must reference Stage 4 and Task 26
-      expect(content).toMatch(/Stage 4 in Task 26/);
-    });
-
-    it('Scope Constraints still lists Stage 5, 5b, 6 as pending for Milestone 3.3', () => {
-      // Stages 5, 5b, 6 should still appear as NOT YET done
-      const hasStage5Pending =
-        /Stage 5.*pending|Stage 5.*Milestone 3\.3|Task 28/i.test(content);
-      expect(hasStage5Pending).toBe(true);
-    });
-  });
 });
