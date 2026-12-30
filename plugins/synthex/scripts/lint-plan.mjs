@@ -93,6 +93,17 @@ parity proof):
       documents this as the one known, intentional divergence rather than
       silently asserting exact parity.
 
+  15. `Target State by Milestone` diagram: ADDED, no plan-linter
+      equivalent. When the section is present it must be a fenced mermaid
+      block whose milestone labels carry attribution and never progress,
+      name a milestone the plan actually defines, and quote any node label
+      containing parentheses (all HIGH). The last is not style: mermaid
+      rejects unquoted parentheses in a node label and renders nothing at
+      all, so adding a `(M1.1)` suffix to a bare label silently destroys
+      the diagram. The section itself is optional -- a plan omits it when
+      its PRD has no `Current and Target State` diagram -- so its absence
+      is never a finding.
+
 Plans that don't follow the `# Implementation Plan:` / `## Phase` /
 `### Milestone` template at all (e.g. docs/plans/cross-harness-compatibility
 -testing.md, which is a different kind of document) simply fail the
@@ -282,6 +293,93 @@ function lintPlan(text) {
         'Add at least one "### Milestone N.N: [Name]" section under a Phase.',
       ),
     );
+  }
+
+  // ── Target State by Milestone diagram (reconciliation decision #15) ────
+
+  {
+    const tsbm = headings.find((h) => h.level === 2 && /^(?:\d+\.\s*)?target state by milestone\b/i.test(h.title));
+    if (tsbm) {
+      const next = headings.find((h) => h.lineIndex > tsbm.lineIndex && h.level <= tsbm.level);
+      const body = lines.slice(tsbm.lineIndex + 1, next ? next.lineIndex : lines.length).join('\n');
+      const loc = `Target State by Milestone (line ${tsbm.lineIndex + 1})`;
+      const rulePrefix = 'Document-Level: `## Target State by Milestone`';
+
+      // Closed blocks only: an unclosed fence swallows the rest of the plan.
+      // The label checks read the diagram, not the prose around it.
+      const diagram = [...body.matchAll(/^ {0,3}```mermaid[ \t]*\n([\s\S]*?)\n[ \t]*```[ \t]*$/gm)].map((m) => m[1]).join('\n');
+
+      if (!diagram) {
+        findings.push(
+          makeFinding(
+            'HIGH',
+            'Target State by Milestone is not a mermaid diagram',
+            loc,
+            `${rulePrefix} is a fenced \`\`\`mermaid block`,
+            'The section contains no closed, fenced mermaid block, so it does not render as a diagram.',
+            'Tag the diagram fence as ```mermaid and close it with ```.',
+          ),
+        );
+      }
+
+      // Attribution only. Status already lives in the task tables; a second
+      // copy is a second thing to update and a second thing to be wrong.
+      const progress = diagram.match(/\((M[\d.]+)[^)]*(?:\u2705|\u2714|\b(?:done|(?:in)?completed?|shipped|in progress)\b|\d+%)[^)]*\)/i);
+      if (progress) {
+        findings.push(
+          makeFinding(
+            'HIGH',
+            'Progress marker on a milestone label',
+            loc,
+            `${rulePrefix} labels carry attribution, never progress`,
+            `\`${progress[0]}\` states progress. Status lives in the task tables; duplicating it here creates a second place to be wrong.`,
+            'Reduce the label to the milestone that delivers the component.',
+          ),
+        );
+      }
+
+      // A label pointing at a merged or deleted milestone is worse than no
+      // label, because it looks authoritative.
+      const planMilestones = new Set(
+        milestoneHeadings.map((h) => (h.title.match(/^Milestone\s+(\d+\.\d+)/i) ?? [])[1]).filter(Boolean),
+      );
+      if (planMilestones.size > 0) {
+        // A label may name several milestones: `Gateway (M1.1, M1.2)`.
+        const labelled = [...diagram.matchAll(/\(M\d+\.\d+[^)]*\)/g)].flatMap((m) => [...m[0].matchAll(/\bM(\d+\.\d+)/g)]);
+        for (const id of new Set(labelled.map((m) => m[1]))) {
+          if (!planMilestones.has(id)) {
+            findings.push(
+              makeFinding(
+                'HIGH',
+                `Diagram labels milestone ${id}, which this plan does not contain`,
+                loc,
+                `${rulePrefix} labels name a milestone that exists in the plan`,
+                `The diagram references M${id}; the plan defines ${[...planMilestones].map((x) => `M${x}`).join(', ') || 'none'}.`,
+                'Update the labels to match the current phasing, in the same edit that changed it.',
+              ),
+            );
+          }
+        }
+      }
+
+      // Any node shape: an opening bracket, label text, then a second `(`.
+      // `id[(text)]` (cylinder) has no text before its `(`, so it is fine.
+      // shortcut: node labels only, extend if edge labels or subgraph titles start carrying milestones
+      for (const line of diagram.split('\n')) {
+        if (/[[({][^[\](){}]+\(/.test(line.replace(/"[^"]*"/g, '""'))) {
+          findings.push(
+            makeFinding(
+              'HIGH',
+              'Unquoted parentheses in a mermaid node label',
+              loc,
+              `${rulePrefix} node labels containing parentheses are quoted`,
+              `\`${line.trim()}\` — mermaid rejects unquoted parentheses and renders nothing at all.`,
+              'Put the label text in double quotes, e.g. ["Gateway (M1.1)"] or [("Postgres (M1.1)")].',
+            ),
+          );
+        }
+      }
+    }
   }
 
   // ── Decisions / Open Questions table column checks ─────────────────────
@@ -640,7 +738,7 @@ function main() {
 
   let text;
   try {
-    text = readFileSync(planPath, 'utf8');
+    text = readFileSync(planPath, 'utf8').replace(/\r\n/g, '\n');
   } catch (err) {
     process.stderr.write(`lint-plan: cannot read ${planPath} — ${err.message}\n`);
     process.exit(1);

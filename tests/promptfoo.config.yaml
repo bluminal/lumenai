@@ -358,8 +358,7 @@ tests:
         value: |
           // Must ask questions, NOT produce a complete PRD
           const hasQuestions = (output.match(/\?/g) || []).length >= 2;
-          const hasFullPRD = output.includes('## 3. Functional Requirements') ||
-                            output.includes('## 4. Non-Functional');
+          const hasFullPRD = /## \d+\. (Functional Requirements|Non-Functional)/.test(output);
           return {
             pass: hasQuestions && !hasFullPRD,
             reason: hasQuestions
