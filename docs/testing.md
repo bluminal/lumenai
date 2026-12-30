@@ -1406,3 +1406,41 @@ questions stated in the PRD itself, and today's models know current Claude
 Code behaviour, so coverage will run high on both sides. The trimmed command
 file still mentions a few identifiers from PRD 2's finished work (a lint
 script, an opt-in loop engine).
+
+### Amendment after pair 1, before any further run
+
+Committed after the first pair and before pair 2. The measures, the rule and
+the hindsight lists above are unchanged.
+
+What happened: both pair-1 runs (`plus-O1`, `plus-S1`) were killed by the
+outside ceilings while the product manager was revising for review cycle 2,
+at $8.54 and $6.84. They count as failures. $15.38 of the $60 is spent.
+
+Two causes, both mine:
+
+- The ceilings were sized from the first real-project check, whose runs had a
+  visible cost cap and stopped after two cycles. Without a cap both sides go
+  on to the third cycle and cost more.
+- In both runs the command driver switched from Opus to Fable 5.2 partway
+  through, which added about $2.40 to each. The command's `model: opus`
+  holds for the command's own turn. When the driver ended that turn to wait
+  for the product manager and a background-task notification woke the
+  session again, the new turn ran on the session's default model, which is
+  Fable on this machine. That is a finding in itself: command frontmatter
+  `model:` does not survive a re-invocation by a background notification.
+
+Changes to the design:
+
+- Every run is started with `--model opus`, so the driver stays on Opus (the
+  model the command ships with) for the whole run on both sides.
+- Ceilings become $12.50 (Opus side) and $9.50 (Sonnet side), metered. The
+  meter reads about 9% high.
+- PRD 2 (Harness-Native Synthex) is dropped. A complete pair on PRD 1 is now
+  expected to cost about $17.50 and a pair on PRD 2 about $23; one of each
+  plus judging does not fit in the $44.62 left with any margin. The
+  remaining money goes to up to two more pairs on PRD 1 (S first, then O
+  first), each started only if spent + both ceilings + $4 for judging is at
+  most $60.
+- Consequence for the rule: it can now be evaluated on one PRD only. A pass
+  will be reported as "passes on one PRD", which by itself is not enough to
+  change a default.
