@@ -265,6 +265,16 @@ describe('Task 28 (FR-HM14 PR-A, D10): agent description + tools allowlist front
     });
   });
 
+  it('every review adapter has the same turn cap and skips project instructions', () => {
+    const adapters = agentSlugs.filter((slug) => slug.endsWith('-review-prompter'));
+    expect(adapters).toHaveLength(8);
+    for (const slug of adapters) {
+      const block = frontmatterBlock(readAgent(slug));
+      expect(block, `${slug}.md`).toMatch(/^maxTurns: 20$/m);
+      expect(block, `${slug}.md`).toMatch(/^omitClaudeMd: true$/m);
+    }
+  });
+
   it('Task 30: EXPECTED_EFFORT keys are all real agent slugs (typo guard)', () => {
     for (const slug of Object.keys(EXPECTED_EFFORT)) {
       expect(agentSlugs, `EXPECTED_EFFORT names "${slug}" but no such agent file exists`).toContain(slug);
