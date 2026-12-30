@@ -511,10 +511,10 @@ function initScaffoldFreshCase(ctx, includeNode) {
     `init-scaffold did not report the config file: ${JSON.stringify(result.stdout)}`,
   );
   const written = readFileSync(join(ctx.workDir, '.synthex', 'config.yaml'));
-  const defaults = readFileSync(join(ctx.pluginRoot, 'config', 'defaults.yaml'));
+  const template = readFileSync(join(ctx.pluginRoot, 'config', 'project-template.yaml'));
   assert(
-    written.equals(defaults),
-    'init-scaffold: written config.yaml is not byte-identical to config/defaults.yaml',
+    written.equals(template),
+    'init-scaffold: written config.yaml is not the starter from config/project-template.yaml',
   );
   for (const d of INIT_SCAFFOLD_DOC_DIRS) {
     assert(existsSync(join(ctx.workDir, d)), `init-scaffold did not create ${d}`);
@@ -1374,7 +1374,7 @@ export const SMOKE_CASES = {
   ],
   'scripts/init-scaffold.sh': [
     {
-      name: 'happy path: fresh project gets a byte-identical config.yaml and all doc dirs (node present)',
+      name: 'happy path: fresh project gets the starter config.yaml and all doc dirs (node present)',
       run: (ctx) => initScaffoldFreshCase(ctx, true),
     },
     {

@@ -164,7 +164,7 @@ Narrow-scope agents that let expensive Opus/Sonnet agents delegate mechanical wo
 | Command | Purpose | Agents Orchestrated |
 |---------|---------|-------------------|
 | `init` | Initialize project configuration and directories. During first-run, delegates the "Configure Multi-Model Review (optional)" sub-step to `/synthex:configure-multi-model` per FR-UO3. | — |
-| `configure-multi-model` | Re-runnable wizard for the `multi_model_review` config block. Detects installed CLIs, runs auth checks, surfaces 3 options (Enable with detected / Enable later / Skip), and shows FR-MR27 data-transmission warning. Idempotent — re-entering when already enabled offers Re-run / Reset to disabled / Leave as-is. | — |
+| `configure-multi-model` | Re-runnable wizard for the `multi_model_review` config block. Detects installed CLIs, runs auth checks, surfaces 4 options (Enable with detected / Enable later / Skip / Keep off in this project), and shows FR-MR27 data-transmission warning. Idempotent — re-entering when already enabled offers Re-run / Reset to disabled / Leave as-is. | — |
 | `dismiss-upgrade-nudge` | Silence the SessionStart upgrade nudge for this project by writing `dismissed: true` to `.synthex/state.json`. Idempotent; no arguments. | — |
 | `loop` | Generic native-looping primitive. Loops an arbitrary prompt (literal `--prompt` or `--prompt-file <path>`) until the completion promise is emitted or `--max-iterations` is reached. Per-session state at `.synthex/loops/<loop-id>.json`; supports `--resume <id>` / `--resume-last`. | — |
 | `list-loops` | Enumerate running and recent terminal-status loops in `.synthex/loops/`. Read-only. Output format: `RUNNING (N)` + `COMPLETED (M)` blocks sorted by recency. | — |
@@ -230,7 +230,7 @@ Run the `init` command to create the configuration file and document directories
 ```
 
 This creates:
-- `.synthex/config.yaml` — Project configuration (copied from `plugins/synthex/config/defaults.yaml`)
+- `.synthex/config.yaml` — Project configuration (a short starter from `plugins/synthex/config/project-template.yaml`; it sets nothing except the detected commit convention and what the user picks during `init`)
 - `docs/reqs/` — Product requirements directory
 - `docs/plans/` — Implementation plans directory
 - `docs/specs/` — Technical specifications directory

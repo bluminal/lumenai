@@ -54,6 +54,12 @@ export async function loadConfigDefaults(): Promise<string> {
   return readFile(filePath, "utf-8");
 }
 
+/** The starter written to a new project's .synthex/config.yaml. Sets nothing. */
+export async function loadProjectTemplate(): Promise<string> {
+  const filePath = resolve(getConfigDir(), "project-template.yaml");
+  return readFile(filePath, "utf-8");
+}
+
 /**
  * Lists all agent names by scanning the agents directory.
  * Returns names without the .md extension (e.g., "tech-lead", "code-reviewer").

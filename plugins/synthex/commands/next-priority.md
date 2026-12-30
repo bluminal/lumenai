@@ -86,7 +86,7 @@ Resolve each selected task's branch name as `{worktrees.branch_prefix}[task-id]-
 git worktree add {worktrees.base_path}/{worktrees.branch_prefix}[task-id]-[short-description] -b {worktrees.branch_prefix}[task-id]-[short-description]
 ```
 
-> **Default:** `.claude/worktrees/` (aligns with Claude Code's own convention). Override via `worktrees.base_path` in `.synthex/config.yaml`. Ensure the base path is in your `.gitignore`.
+> **Default:** `.claude/worktrees/`, prefix `feature/` (Claude Code's own convention). Override via `worktrees.base_path` in `.synthex/config.yaml`. Keep the base path in `.gitignore`.
 
 ### 5. Delegate to Tech Lead
 
