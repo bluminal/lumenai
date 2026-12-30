@@ -24,6 +24,52 @@ Transform a Product Requirements Document (PRD) into a prioritized, value-driven
 
 **Model Resolution:** Read `${CLAUDE_PLUGIN_ROOT}/docs/model-resolution.md` (D17). Other hosts resolve the plugin root via `.synthex/state.json`.
 
+## Critical Requirements
+
+- Every task must trace back to a requirement in the PRD
+- Prioritize developer infrastructure and tooling in early milestones (unblocks everything else)
+- Each milestone must produce a working, demonstrable increment
+- Parallelizable tasks must be explicitly identified
+- Dependencies must be accurate — a task should never depend on something in a later phase/milestone
+- Complexity grades (S/M/L) should be realistic and consistent
+- The Decisions section must capture all major planning decisions with rationale
+- The Open Questions section must track all unresolved items
+- The final plan must be as compact as possible without losing information
+- The Product Manager must address all CRITICAL and HIGH reviewer findings
+- The Product Manager may ask the user for help when unsure about feedback
+- Every task must have typed acceptance criteria — each criterion tagged `[T]`, `[H]`, or `[O]`
+- Every task that produces functional behavior must have at least one `[T]` criterion
+- `[O]` criteria must live at the milestone or phase level, not individual tasks
+- Tasks with `[H]` criteria must be flagged in the parallelization notes so execution commands can schedule user reviews efficiently
+
+## Native Looping
+
+**Loop engine (FR-HM19, D34):** when `--loop` is set, before the first iteration run `bash <plugin-root>/scripts/lib/config-get.sh native_looping.engine prose`; if it prints exactly `workflow`, `--loop-isolated` is not set, and a `Workflow` tool is in your tool list, Read `${CLAUDE_PLUGIN_ROOT}/docs/engines/loop-workflow.md` and follow it (this instruction is the `Workflow` opt-in, D31); otherwise follow this command's Stage 1 loop prose unchanged, never a host feature named Workflow. `<plugin-root>` is the installed plugin root (other hosts: `plugin_root` in `.synthex/state.json`).
+
+### Emission Point
+
+Emit `<promise>{completion_promise}</promise>` (the resolved `completion_promise`) in the iteration's final response when ALL of the following hold:
+
+- The implementation plan file has been written to disk.
+- Every PRD requirement is reflected in at least one task in the plan.
+- The plan contains no `TBD`, `<placeholder>`, `???`, or open-question markers in task descriptions or acceptance criteria.
+- A follow-up iteration would not add new tasks or refine existing ones (the agent's judgment — typically when reviewers' suggested edits have been incorporated and no further drafts are pending).
+
+Do NOT emit the promise while the plan still contains unresolved questions or TBD markers, or while a review-loop cycle is in flight. Subsequent iterations should consolidate review feedback into the plan; the loop terminates when the plan stabilizes.
+
+### Iteration Body
+
+When `--loop` is set, this workflow runs once per iteration, gated by ONE Bash call: `loop-step.sh advance <loop-id>` (FR-HM18 durability boundary; non-zero exit means stop). See [`shared-iter`](../docs/native-looping.md#shared-iter) / [`subagent-iter`](../docs/native-looping.md#subagent-iter) (`--loop-isolated`) for the call and cross-host resolution. On promise match run `loop-step.sh finish <loop-id> completed`; else loop back. State: `.synthex/loops/<loop-id>.json` ([FR-NL8](../docs/native-looping.md#state)); auto-compaction-safe since state and output live on disk.
+
+The iteration marker (`[loop <loop-id> iteration <N>/<max>]`) prints to stdout before each iteration's workflow runs. See [`markers`](../docs/native-looping.md#markers).
+
+### See Also
+
+- [`plugins/synthex/docs/native-looping.md`](../docs/native-looping.md) — full iteration-framework spec.
+- `/synthex:loop` — generic prompt loop (no command body).
+- `/synthex:list-loops`, `/synthex:cancel-loop` — loop management.
+- Plan: `docs/plans/native-looping.md` (Tasks 13–21, FR-NL1–FR-NL45).
+
 ## Core Responsibilities
 
 You orchestrate the creation of a high-quality implementation plan through:
@@ -59,12 +105,6 @@ Every task in the implementation plan must have acceptance criteria. Each criter
 
 Check for a project configuration file at `@{config_path}`. If it exists, load the reviewer configuration and merge with defaults for any unspecified values. If it does not exist, load the defaults from the plugin's `config/defaults.yaml` file (located relative to this command at `../config/defaults.yaml`).
 
-**How configuration works:**
-
-1. The plugin ships a complete default configuration at `config/defaults.yaml`
-2. Projects can override any setting by creating `.synthex/config.yaml` in their repo root (use the `init` command to scaffold this file)
-3. Only settings present in the project config override the defaults — unspecified values fall through to `config/defaults.yaml`
-
 **Default values** (from `config/defaults.yaml`):
 
 | Setting | Default |
@@ -78,8 +118,6 @@ Check for a project configuration file at `@{config_path}`. If it exists, load t
 | `concurrent_tasks` | 3 (max parallelizable tasks per milestone) |
 
 **Review loop config resolution order:** `implementation_plan.review_loops` > global `review_loops` > hardcoded default (max_cycles: 2, min_severity_to_address: high).
-
-Projects can customize by running `init` to create `.synthex/config.yaml`, then editing it. They can add reviewers (e.g., a security reviewer, compliance reviewer), disable defaults that aren't relevant, adjust max review cycles, or change the minimum severity threshold. See the Project Configuration section below for full details.
 
 ### 2. Read and Understand Requirements
 
@@ -401,51 +439,3 @@ implementation_plan:
       enabled: true
       focus: "Task clarity, acceptance criteria, parallelizability"
 ```
-
----
-
-## Native Looping
-
-**Loop engine (FR-HM19, D34):** when `--loop` is set, before the first iteration run `bash <plugin-root>/scripts/lib/config-get.sh native_looping.engine prose`; if it prints exactly `workflow`, `--loop-isolated` is not set, and a `Workflow` tool is in your tool list, Read `${CLAUDE_PLUGIN_ROOT}/docs/engines/loop-workflow.md` and follow it (this instruction is the `Workflow` opt-in, D31); otherwise follow this command's Stage 1 loop prose unchanged, never a host feature named Workflow. `<plugin-root>` is the installed plugin root (other hosts: `plugin_root` in `.synthex/state.json`).
-
-### Emission Point
-
-Emit `<promise>{completion_promise}</promise>` (the resolved `completion_promise`) in the iteration's final response when ALL of the following hold:
-
-- The implementation plan file has been written to disk.
-- Every PRD requirement is reflected in at least one task in the plan.
-- The plan contains no `TBD`, `<placeholder>`, `???`, or open-question markers in task descriptions or acceptance criteria.
-- A follow-up iteration would not add new tasks or refine existing ones (the agent's judgment — typically when reviewers' suggested edits have been incorporated and no further drafts are pending).
-
-Do NOT emit the promise while the plan still contains unresolved questions or TBD markers, or while a review-loop cycle is in flight. Subsequent iterations should consolidate review feedback into the plan; the loop terminates when the plan stabilizes.
-
-### Iteration Body
-
-When `--loop` is set, this workflow runs once per iteration, gated by ONE Bash call: `loop-step.sh advance <loop-id>` (FR-HM18 durability boundary; non-zero exit means stop). See [`shared-iter`](../docs/native-looping.md#shared-iter) / [`subagent-iter`](../docs/native-looping.md#subagent-iter) (`--loop-isolated`) for the call and cross-host resolution. On promise match run `loop-step.sh finish <loop-id> completed`; else loop back. State: `.synthex/loops/<loop-id>.json` ([FR-NL8](../docs/native-looping.md#state)); auto-compaction-safe since state and output live on disk.
-
-The iteration marker (`[loop <loop-id> iteration <N>/<max>]`) prints to stdout before each iteration's workflow runs. See [`markers`](../docs/native-looping.md#markers).
-
-### See Also
-
-- [`plugins/synthex/docs/native-looping.md`](../docs/native-looping.md) — full iteration-framework spec.
-- `/synthex:loop` — generic prompt loop (no command body).
-- `/synthex:list-loops`, `/synthex:cancel-loop` — loop management.
-- Plan: `docs/plans/native-looping.md` (Tasks 13–21, FR-NL1–FR-NL45).
-
-## Critical Requirements
-
-- Every task must trace back to a requirement in the PRD
-- Prioritize developer infrastructure and tooling in early milestones (unblocks everything else)
-- Each milestone must produce a working, demonstrable increment
-- Parallelizable tasks must be explicitly identified
-- Dependencies must be accurate — a task should never depend on something in a later phase/milestone
-- Complexity grades (S/M/L) should be realistic and consistent
-- The Decisions section must capture all major planning decisions with rationale
-- The Open Questions section must track all unresolved items
-- The final plan must be as compact as possible without losing information
-- The Product Manager must address all CRITICAL and HIGH reviewer findings
-- The Product Manager may ask the user for help when unsure about feedback
-- Every task must have typed acceptance criteria — each criterion tagged `[T]`, `[H]`, or `[O]`
-- Every task that produces functional behavior must have at least one `[T]` criterion
-- `[O]` criteria must live at the milestone or phase level, not individual tasks
-- Tasks with `[H]` criteria must be flagged in the parallelization notes so execution commands can schedule user reviews efficiently
