@@ -239,6 +239,11 @@ describe('Task 31 (D29): profiles.economy/profiles.premium deltas', () => {
     }
   });
 
+  it('opencode economy model is the real Haiku id', async () => {
+    const cfg = await loadDefaultsYaml();
+    expect(cfg.models.hosts.opencode.models.economy).toBe('anthropic/claude-haiku-5-5');
+  });
+
   it('gemini host models are restricted to flash|pro|inherit', async () => {
     const cfg = await loadDefaultsYaml();
     for (const value of Object.values(cfg.models.hosts.gemini.models) as string[]) {
