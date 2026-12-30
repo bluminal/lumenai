@@ -5,6 +5,20 @@ All notable changes to LumenAI and its plugins are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [synthex 2.10.0] - 2026-12-30
+
+### Added
+
+- (synthex) economy profile runs product-manager and architect on Sonnet at high
+- (synthex) run product-manager and architect at medium effort, write-adr at high
+- (synthex) drop Fable from the premium profile and apply profile effort
+
+### Changed
+
+- (synthex) record the effort decisions and the real-project Opus/Sonnet check
+- (synthex) trim the Model Resolution sentence to fit next-priority's byte budget
+- (synthex) add tier-sweep cases and runner for Opus and Fable users
+
 ## [synthex 2.9.0] - 2026-12-07
 
 ### Added
