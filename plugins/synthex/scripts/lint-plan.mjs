@@ -732,7 +732,7 @@ function main() {
 
   let text;
   try {
-    text = readFileSync(planPath, 'utf8');
+    text = readFileSync(planPath, 'utf8').replace(/\r\n/g, '\n');
   } catch (err) {
     process.stderr.write(`lint-plan: cannot read ${planPath} — ${err.message}\n`);
     process.exit(1);

@@ -502,6 +502,13 @@ describe('lint-plan.mjs — Target State by Milestone (reconciliation decision #
     expect(lintText(text).findings.some((f) => f.severity === 'HIGH' && f.title.includes('not a mermaid diagram'))).toBe(true);
   });
 
+  it('[T] gives the same findings for Windows line endings', () => {
+    for (const body of ['  A --> G["Gateway (M1.1)"]', '  A --> G[Gateway (M1.1)]']) {
+      const text = withDiagram(body);
+      expect(lintText(text.replace(/\n/g, '\r\n')).findings).toEqual(lintText(text).findings);
+    }
+  });
+
   it('[T] stays silent when the section is absent — the PRD may have omitted it', () => {
     const report = lintText(withPlan('**Parallelizable:** None.\n**Milestone Value:** Ships it.'));
     expect(report.findings.filter((f) => f.location.includes('Target State'))).toEqual([]);
