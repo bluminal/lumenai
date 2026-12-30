@@ -21,6 +21,43 @@ Comprehensive, multi-perspective code review combining craftsmanship review, sec
 
 **Model Resolution:** Read `${CLAUDE_PLUGIN_ROOT}/docs/model-resolution.md` (D17). Other hosts resolve the plugin root via `.synthex/state.json`.
 
+## Critical Requirements
+
+- All reviewers run IN PARALLEL for speed
+- Every finding must include a specific file location and actionable suggestion
+- The consolidated report must preserve all findings from all reviewers — never drop or summarize away individual findings
+- The "What's Done Well" section is mandatory — balanced feedback is essential
+- Design system compliance is automatically included for UI changes without explicit configuration
+- The overall verdict follows the strictest reviewer (one FAIL = overall FAIL)
+
+## Native Looping
+
+**Loop engine (FR-HM19, D34):** when `--loop` is set, before the first iteration run `bash <plugin-root>/scripts/lib/config-get.sh native_looping.engine prose`; if it prints exactly `workflow`, `--loop-isolated` is not set, and a `Workflow` tool is in your tool list, Read `${CLAUDE_PLUGIN_ROOT}/docs/engines/loop-workflow.md` and follow it (this instruction is the `Workflow` opt-in, D31); otherwise follow this command's Stage 1 loop prose unchanged, never a host feature named Workflow. `<plugin-root>` is the installed plugin root (other hosts: `plugin_root` in `.synthex/state.json`).
+
+### Emission Point
+
+Emit `<promise>{completion_promise}</promise>` (the resolved `completion_promise`) in the iteration's final response when ALL of the following hold:
+
+- The review cycle for this iteration ended with zero `FAIL` findings.
+- Zero `WARN` findings that the reviewer would still pursue (i.e., all WARNs are either resolved or explicitly accepted by the author).
+- No recommended-change items remain in any reviewer's report.
+- A follow-up iteration would not surface new findings on the current diff (the agent's judgment — typically when prior iterations' findings have been addressed and the diff is stable).
+
+Note: `--loop` here wraps the **entire `/synthex:review-code` invocation** — distinct from the existing multi-model-review per-cycle consolidation loop (`review_loops.max_cycles`). Native looping is the outer loop; multi-model consolidation is the inner cycle. They compose without interfering; the emission point is checked only at the end of each `/synthex:review-code` invocation.
+
+### Iteration Body
+
+When `--loop` is set, this workflow runs once per iteration, gated by ONE Bash call: `loop-step.sh advance <loop-id>` (FR-HM18 durability boundary; non-zero exit means stop). See [`shared-iter`](../docs/native-looping.md#shared-iter) / [`subagent-iter`](../docs/native-looping.md#subagent-iter) (`--loop-isolated`) for the call and cross-host resolution. On promise match run `loop-step.sh finish <loop-id> completed`; else loop back. State: `.synthex/loops/<loop-id>.json` ([FR-NL8](../docs/native-looping.md#state)); auto-compaction-safe since state and output live on disk.
+
+The iteration marker (`[loop <loop-id> iteration <N>/<max>]`) prints to stdout before each iteration's workflow runs. See [`markers`](../docs/native-looping.md#markers).
+
+### See Also
+
+- [`plugins/synthex/docs/native-looping.md`](../docs/native-looping.md) — full iteration-framework spec.
+- `/synthex:loop` — generic prompt loop (no command body).
+- `/synthex:list-loops`, `/synthex:cancel-loop` — loop management.
+- Plan: `docs/plans/native-looping.md` (Tasks 13–21, FR-NL1–FR-NL45).
+
 ## Core Responsibilities
 
 You orchestrate a multi-agent code review that produces a unified, actionable report. Each reviewer operates independently in parallel, then you consolidate their findings into a single verdict.
@@ -245,42 +282,3 @@ code_review:
 
   # specialists: []         # Additional specialist reviewers (optional)
 ```
-
----
-
-## Native Looping
-
-**Loop engine (FR-HM19, D34):** when `--loop` is set, before the first iteration run `bash <plugin-root>/scripts/lib/config-get.sh native_looping.engine prose`; if it prints exactly `workflow`, `--loop-isolated` is not set, and a `Workflow` tool is in your tool list, Read `${CLAUDE_PLUGIN_ROOT}/docs/engines/loop-workflow.md` and follow it (this instruction is the `Workflow` opt-in, D31); otherwise follow this command's Stage 1 loop prose unchanged, never a host feature named Workflow. `<plugin-root>` is the installed plugin root (other hosts: `plugin_root` in `.synthex/state.json`).
-
-### Emission Point
-
-Emit `<promise>{completion_promise}</promise>` (the resolved `completion_promise`) in the iteration's final response when ALL of the following hold:
-
-- The review cycle for this iteration ended with zero `FAIL` findings.
-- Zero `WARN` findings that the reviewer would still pursue (i.e., all WARNs are either resolved or explicitly accepted by the author).
-- No recommended-change items remain in any reviewer's report.
-- A follow-up iteration would not surface new findings on the current diff (the agent's judgment — typically when prior iterations' findings have been addressed and the diff is stable).
-
-Note: `--loop` here wraps the **entire `/synthex:review-code` invocation** — distinct from the existing multi-model-review per-cycle consolidation loop (`review_loops.max_cycles`). Native looping is the outer loop; multi-model consolidation is the inner cycle. They compose without interfering; the emission point is checked only at the end of each `/synthex:review-code` invocation.
-
-### Iteration Body
-
-When `--loop` is set, this workflow runs once per iteration, gated by ONE Bash call: `loop-step.sh advance <loop-id>` (FR-HM18 durability boundary; non-zero exit means stop). See [`shared-iter`](../docs/native-looping.md#shared-iter) / [`subagent-iter`](../docs/native-looping.md#subagent-iter) (`--loop-isolated`) for the call and cross-host resolution. On promise match run `loop-step.sh finish <loop-id> completed`; else loop back. State: `.synthex/loops/<loop-id>.json` ([FR-NL8](../docs/native-looping.md#state)); auto-compaction-safe since state and output live on disk.
-
-The iteration marker (`[loop <loop-id> iteration <N>/<max>]`) prints to stdout before each iteration's workflow runs. See [`markers`](../docs/native-looping.md#markers).
-
-### See Also
-
-- [`plugins/synthex/docs/native-looping.md`](../docs/native-looping.md) — full iteration-framework spec.
-- `/synthex:loop` — generic prompt loop (no command body).
-- `/synthex:list-loops`, `/synthex:cancel-loop` — loop management.
-- Plan: `docs/plans/native-looping.md` (Tasks 13–21, FR-NL1–FR-NL45).
-
-## Critical Requirements
-
-- All reviewers run IN PARALLEL for speed
-- Every finding must include a specific file location and actionable suggestion
-- The consolidated report must preserve all findings from all reviewers — never drop or summarize away individual findings
-- The "What's Done Well" section is mandatory — balanced feedback is essential
-- Design system compliance is automatically included for UI changes without explicit configuration
-- The overall verdict follows the strictest reviewer (one FAIL = overall FAIL)
