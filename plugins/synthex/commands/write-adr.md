@@ -1,6 +1,6 @@
 ---
 model: opus
-effort: xhigh
+effort: high
 ---
 
 # Write ADR

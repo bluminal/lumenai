@@ -58,8 +58,9 @@ review_loops:
 # "Model Resolution" paragraph): --profile flag > models.agents.<name>
 # > models.profile delta > the agent's own frontmatter — which IS the
 # "balanced" tier (Task 30, FR-HM14 PR-B, pinned it there directly).
-# Applied via the Agent tool's per-call `model` override on Claude
-# Code; advisory only on other hosts (see hosts.<harness>.models
+# Applied via the Agent tool's per-call `model` and `effort`
+# parameters on Claude Code (both verified in a live run, ADR-001
+# amendment 2026-12-30); advisory only on other hosts (see hosts.<harness>.models
 # below). Standing-pool routing is unaffected: pools never re-spawn,
 # so a profile change reaches only freshly spawned agents.
 # -------------------------------------------------------------------
@@ -82,42 +83,42 @@ models:
   # here keeps its own frontmatter model/effort under either profile.
   profiles:
 
-    # Cost-optimized tier. Every non-Haiku agent is already sonnet at
-    # the balanced tier except product-manager/architect (opus); those
-    # two stay on opus — downgrading them to sonnet would undercut the
-    # exact reasoning quality Task 30 (FR-HM14 PR-B) exists to protect
-    # — but drop from effort: high to effort: medium. Haiku-backed
-    # utilities are unchanged: they carry no effort key today (Task 7:
-    # Claude Code silently ignores effort on Haiku 4.5).
+    # Cost-optimized tier (owner decision, ADR-001 amendment
+    # 2026-12-30). product-manager and architect move from opus at
+    # medium to sonnet at high. Opt-in, NOT proven equal to opus:
+    # sonnet matched opus on the case sweep (which is too easy to rank
+    # them) and on one real write-implementation-plan run per side,
+    # where it cost 25% less end to end (docs/testing.md,
+    # "Real-project check"). Every other non-Haiku agent is already
+    # on sonnet.
     economy:
       product-manager:
-        model: opus     # unchanged
-        effort: medium  # was: high
+        model: sonnet   # was: opus
+        effort: high    # was: medium
       architect:
-        model: opus     # unchanged
-        effort: medium  # was: high
+        model: sonnet   # was: opus
+        effort: high    # was: medium
 
-    # Quality-optimized tier. product-manager and architect move to
-    # Fable ("fable" is the latest-release model alias — Fable 5.1 as
-    # of this writing, confirmed directly against `claude --help`'s
-    # model-alias table, so the full id `claude-fable-5-1` is not
-    # required) at effort: xhigh. security-reviewer stays on sonnet
-    # but moves to effort: xhigh for maximum scrutiny on the security
-    # gate.
+    # Quality-optimized tier (ADR-001 amendment 2026-12-30).
+    # product-manager and architect go back up from effort: medium to
+    # high, and security-reviewer goes from sonnet to opus. Fable (the
+    # `fable` alias, Fable 5.2 at the time of the amendment) is not
+    # used: at twice the price it did not beat Opus on any case in the
+    # tier sweep (docs/testing.md, "Tier sweep").
     premium:
       product-manager:
-        model: fable    # was: opus
-        effort: xhigh   # was: high
+        model: opus     # unchanged
+        effort: high    # was: medium
       architect:
-        model: fable    # was: opus
-        effort: xhigh   # was: high
+        model: opus     # unchanged
+        effort: high    # was: medium
       security-reviewer:
-        model: sonnet   # unchanged
-        effort: xhigh   # was: high
+        model: opus     # was: sonnet
+        effort: high    # unchanged
 
   # Advisory outside Claude Code (FR-HM15). Claude Code applies
   # models.agents/models.profile directly via the Agent tool's
-  # per-call model override and ignores this map entirely. A host
+  # per-call model/effort and ignores this map entirely. A host
   # that exposes its own per-subagent model selection MAY translate a
   # tier name to a host-native model id via this table; a host that
   # does not just runs every subagent on the session's default model.
