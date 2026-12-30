@@ -5,6 +5,23 @@ All notable changes to LumenAI and its plugins are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [synthex 2.11.0] - 2026-12-30
+
+### Added
+
+- (synthex) lint the plan's Target State by Milestone diagram
+- (synthex) add current and target-state diagrams to the PRD and plan
+
+### Fixed
+
+- (synthex) tighten the Target State by Milestone diagram checks
+- (synthex) lint plans with Windows line endings
+
+### Changed
+
+- (synthex) match PRD headings by name, not number, in PM-B1
+- (synthex) pin the system-change diagram convention
+
 ## [synthex 2.10.0] - 2026-12-30
 
 ### Added
