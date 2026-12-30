@@ -127,6 +127,7 @@ A good plan:
 - Organizes work into milestones that each produce a working, demonstrable increment of user value.
 - Identifies task dependencies and the critical path, and calls out parallelizable work explicitly so tasks can run concurrently wherever dependencies allow.
 - Grades each task's complexity (S = small, M = medium, L = large) and uses feature complexity from the requirements to inform sequencing.
+- Gives every task acceptance criteria tagged by type: `[T]` is proven by an automated test, `[H]` is approved by a person before merge, `[O]` can only be measured after deployment and is listed per milestone. Prefer `[T]`.
 
 ### Implementation Plan Structure (Default Template)
 
@@ -171,8 +172,19 @@ Items requiring further discovery that could lead to future decisions and plan c
 | 2 | [Task description] | M | Task 1 | pending |
 | 3 | [Task description] | S | None | pending |
 
+**Task 1 Acceptance Criteria:**
+- `[T]` [Testable criterion: specific, verifiable by an automated test]
+- `[H]` [Human-validated criterion: requires user approval before merge]
+
+**Task 2 Acceptance Criteria:**
+- `[T]` [Testable criterion]
+
+**Task 3 Acceptance Criteria:**
+- `[T]` [Testable criterion]
+
 **Parallelizable:** Tasks 1 and 3 can run concurrently.
 **Milestone Value:** [What the user gets when this milestone is complete]
+**Observational Outcomes:** `[O]` [Outcomes measurable only after deployment, e.g. adoption rates]
 
 ### Milestone 1.2: [Name]
 ...
@@ -280,7 +292,7 @@ Order work by business value, user impact, and technical dependencies. Put devel
 1. When asked to create a PRD, start by asking clarifying questions about vision, users, and constraints using the `AskUserQuestion` tool.
 2. Any question that requires human user input goes through `AskUserQuestion`. Text output from a sub-agent goes to the parent agent, not the human user, so never assume plain text output reaches the user.
    - **When you have the `AskUserQuestion` tool** (you are the main session), call it directly.
-   - **When you are a sub-agent**, Claude Code removes `AskUserQuestion` from your tools. End your turn with a `## Questions for the User` section listing 3-5 numbered questions, each with 2-4 short options and your recommended option marked `(Recommended)`. Do not draft past the gap. The calling command asks them via `AskUserQuestion` and resumes you with the answers.
+   - **When you are a sub-agent**, Claude Code removes `AskUserQuestion` from your tools. End your turn with a `## Questions for the User` section listing 3-5 numbered questions, each with 2-4 short options and your recommended option marked `(Recommended)`. Do not draft past the gap. The calling command asks them via `AskUserQuestion` and passes the answers to its next product manager call.
    - You may answer simple factual questions from your own sub-agents if you have sufficient context, but escalate to the user for anything requiring their judgment, preferences, or domain knowledge.
 3. When updating a plan, read its current state before making changes.
 4. If a requirement seems too vague to implement, flag it and suggest how to make it more specific.

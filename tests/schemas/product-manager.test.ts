@@ -114,3 +114,24 @@ describe('write-implementation-plan Command', () => {
     ).toBe(true);
   });
 });
+
+// ── The agent's own plan template ────────────────────────────────
+
+describe('product-manager.md: plan template has typed acceptance criteria', () => {
+  const agent = loadAgentDefinition();
+  const planning = agent.slice(agent.indexOf('### Creating Plans'), agent.indexOf('### Target State by Milestone Section'));
+  const template = planning.slice(planning.indexOf('````markdown'));
+
+  it('says what each type means and shows all three in the template', () => {
+    for (const tag of ['`[T]`', '`[H]`', '`[O]`']) {
+      expect(planning.slice(0, planning.indexOf('````markdown'))).toContain(tag);
+      expect(template).toContain(tag);
+    }
+    expect(template.match(/\*\*Task \d Acceptance Criteria:\*\*/g)).toHaveLength(3);
+    expect(template).toContain('**Observational Outcomes:** `[O]`');
+  });
+
+  it('does not promise that a command resumes the agent', () => {
+    expect(agent).not.toContain('resumes you');
+  });
+});
