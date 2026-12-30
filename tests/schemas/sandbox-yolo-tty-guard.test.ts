@@ -84,6 +84,23 @@ describe('Task 89: non-TTY guard for sandbox-yolo confirmation prompt', () => {
     });
   });
 
+  describe('the two review commands run the step only when an outside CLI takes part', () => {
+    for (const cmd of COMMANDS.filter((c) => c.name !== '/synthex:start-review-team')) {
+      it(`${cmd.name}: the condition comes first and covers the doc and the no-terminal abort`, () => {
+        const text = contents.get(cmd.name)!;
+        const step = text.slice(text.indexOf('### 1c. '), text.indexOf('\n---\n', text.indexOf('### 1c. ')));
+        const condition = step.indexOf('**Only when an outside CLI takes part');
+        expect(condition).toBeGreaterThan(-1);
+        expect(step.indexOf('Read `${CLAUDE_PLUGIN_ROOT}/docs/sandbox-yolo.md`')).toBeGreaterThan(condition);
+        expect(step.indexOf('**When stdin is not a TTY**')).toBeGreaterThan(condition);
+        expect(step).toMatch(/after the pool choice \(1b\)[^\n]*multi-model decision/);
+        expect(step).toMatch(/external reviewers inside a routed pool/);
+        expect(step).toMatch(/skip this whole step, the no-terminal abort included/);
+        expect(step).toMatch(/If you can't tell, run it/);
+      });
+    }
+  });
+
   describe('semantic checks: non-TTY guard semantics are correctly conveyed', () => {
     for (const cmd of COMMANDS) {
       it(`${cmd.name} mentions abort-without-prompting on non-TTY`, () => {

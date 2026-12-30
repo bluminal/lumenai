@@ -46,6 +46,8 @@ If `standing_pools.enabled` is true (`.synthex/config.yaml`; falls back per D6 t
 
 ### 1c. Sandbox-Yolo Spawn Confirmation (ADR-003 / D27 / FR-MMT21)
 
+**Only when an outside CLI takes part.** Decide after the pool choice (1b) and any multi-model decision, counting external reviewers inside a routed pool. With none, skip this whole step, the no-terminal abort included. If you can't tell, run it.
+
 Read `${CLAUDE_PLUGIN_ROOT}/docs/sandbox-yolo.md` (performance-audit variant) and follow it. On other hosts, resolve the plugin root via `.synthex/state.json`.
 
 **When stdin is not a TTY** (CI, scripted invocation, stdin redirected from `/dev/null`), treat as default-N and abort cleanly without prompting. This mirrors the TTY guard documented for the waiting indicator and prevents unbounded CI hangs on the unanswerable prompt. Detect non-TTY stdin before reading the prompt; do NOT block waiting for input that will never arrive.
