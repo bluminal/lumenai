@@ -106,7 +106,9 @@ Launch the **Product Manager sub-agent** to conduct an interactive Q&A with the 
 - Understand constraints not captured in the PRD
 - Fill gaps before drafting the plan
 
-**Important:** Claude Code strips `AskUserQuestion` from sub-agents, so the PM returns its questions (3-5 at a time) in a `## Questions for the User` section. YOU ask them via `AskUserQuestion`, then resume the PM with the answers. Repeat until it returns no questions. Never answer them yourself.
+**Important:** Claude Code strips `AskUserQuestion` from sub-agents, so the PM returns its questions (3-5 at a time) in a `## Questions for the User` section. YOU ask them via `AskUserQuestion`, then launch a new PM with the answers. Repeat until it returns no questions. Never answer them yourself.
+
+**PM launch rule** (here and in Steps 5.5, 6 and 7): start every PM as a NEW sub-agent in the foreground (`run_in_background: false`), never by resuming an earlier one. A resumed PM answers in the background, and the rest of this command then runs on the session's own model. Give it the plan path, `@{requirements_path}`, and the findings or all questions and answers so far.
 
 ### 5. Draft the Implementation Plan
 
@@ -126,7 +128,7 @@ Before peer review, run a fast structural audit (FR-HM26, zero-token). Run `plug
 
 **Process:**
 
-1. The script prints a JSON report (exit 0 clean, exit 2 = CRITICAL/HIGH) -- hand it to the PM as-is.
+1. The script prints a JSON report (exit 0 clean, exit 2 = CRITICAL/HIGH) -- hand it as-is to a new PM (launch rule, Step 4).
 2. PM addresses all CRITICAL/HIGH findings; MEDIUM at PM's discretion.
 3. Proceed to Step 6 with the lint-clean draft.
 
@@ -143,7 +145,7 @@ This is the core quality mechanism. The draft plan is reviewed by specialist sub
 1. **Structural Lint** (`lint-plan.mjs`, zero-token) — runs ONCE per draft (Step 5.5); PM addresses structural findings.
 2. **Peer Review** (all reviewers) — spawn FRESH reviewers IN PARALLEL; each is a new sub-agent, never resumed from a prior cycle.
 3. **Findings Consolidator** (Haiku-backed) — dedups/groups/sorts N reviewer outputs into a single attributed list.
-4. **PM Addresses Feedback** — PM addresses all CRITICAL and HIGH findings; PM has final say on requirements and asks the user for help when unsure.
+4. **PM Addresses Feedback** — a new PM (launch rule, Step 4) addresses all CRITICAL and HIGH findings; PM has final say on requirements and asks the user for help when unsure.
 5. If CRITICAL/HIGH findings remain unaddressed, loop back to step 2 (up to `review_loops.max_cycles`); otherwise continue to **Compactness Review**, then **Write Final Plan**.
 
 **Step 6a: Resolve Multi-Model Branch**
@@ -209,7 +211,7 @@ Each reviewer must produce feedback in this structure:
 
 **Step 6c: Consolidate Findings**
 
-**Multi-model path:** The `multi-model-review-orchestrator` has already run the full consolidation pipeline (Stages 1–6) internally. The unified consolidated envelope returned in Step 6a contains the final `findings[]` with full attribution. Pass the consolidated findings directly to the Product Manager — do NOT invoke the `findings-consolidator` again (it would be redundant). The PM receives a single consolidated findings list with attribution from all native and external reviewers, so PM's decision-and-revision flow is unchanged — it simply processes fewer, better-attributed findings.
+**Multi-model path:** The `multi-model-review-orchestrator` has already run the full consolidation pipeline (Stages 1–6) internally. The unified consolidated envelope returned in Step 6a contains the final `findings[]` with full attribution. Pass the consolidated findings directly to the Product Manager — do NOT invoke the `findings-consolidator` again (it would be redundant).
 
 **Native-only path:** Before the Product Manager reads the raw reviewer outputs, invoke the **findings-consolidator** sub-agent (Haiku-backed) with all reviewer outputs from Step 6a. The consolidator:
 
@@ -219,11 +221,11 @@ Each reviewer must produce feedback in this structure:
 - Preserves attribution (so PM knows which reviewer raised each finding)
 - Flags severity disagreements between reviewers
 
-Pass the consolidated findings list to the Product Manager instead of the raw reviewer outputs. This reduces PM's reading load substantially (typically 3-5x fewer tokens) without losing any information. If the consolidator flags a finding as a "potential duplicate" rather than merging, the PM resolves the ambiguity.
+Pass the consolidated findings list to the Product Manager instead of the raw reviewer outputs. If the consolidator flags a finding as a "potential duplicate" rather than merging, the PM resolves the ambiguity.
 
 **Step 6d: Product Manager Addresses Feedback**
 
-The Product Manager receives the consolidated findings (from the orchestrator envelope on the multi-model path, or from the findings-consolidator on the native-only path) and:
+Launch a new Product Manager (launch rule, Step 4) with the consolidated findings (from the orchestrator envelope on the multi-model path, or from the findings-consolidator on the native-only path). It:
 1. **Must address** all CRITICAL and HIGH findings (per `review_loops.min_severity_to_address` config)
 2. **May address** MEDIUM and LOW findings at its discretion
 3. **Has final say** on requirements content — if a reviewer suggests changing *what* to build, the PM decides. But feedback on *clarity* (is this task clear enough to execute?) carries high weight.
@@ -242,7 +244,7 @@ If max cycles are reached with unresolved findings, document them in the Open Qu
 
 ### 7. Compactness Review
 
-After the peer review loop completes, the Product Manager does a final compactness pass:
+After the peer review loop completes, a new Product Manager (launch rule, Step 4) does a final compactness pass:
 - Remove redundant or duplicated information
 - Tighten language — say more with fewer words
 - Ensure no information is lost in the process
