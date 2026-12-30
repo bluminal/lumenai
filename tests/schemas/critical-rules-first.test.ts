@@ -11,7 +11,12 @@ import { join } from 'node:path';
 const COMMANDS = join(__dirname, '..', '..', 'plugins', 'synthex', 'commands');
 const KEPT_CHARS = 13_000;
 
-describe.each(['write-implementation-plan.md', 'refine-requirements.md'])(
+describe.each([
+  'write-implementation-plan.md',
+  'refine-requirements.md',
+  'next-priority.md',
+  'review-code.md',
+])(
   '%s keeps its rules after compaction',
   (file) => {
     const text = readFileSync(join(COMMANDS, file), 'utf-8');

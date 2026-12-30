@@ -98,7 +98,7 @@ describe('next-priority [H] gate is unconditional (Step 7)', () => {
 
 describe('next-priority autonomous decision record (Step 9)', () => {
   it('requires recording the decision, alternatives, and reasoning for auto-decided choices', () => {
-    const step9 = section('### 9. Update the Plan', '## Native Looping');
+    const step9 = content.slice(content.indexOf('### 9. Update the Plan'));
     expect(step9).toContain('Autonomous decision record (when `--auto-decide` was set)');
     expect(step9).toContain('the decision taken, the alternatives considered, and the reasoning');
   });
