@@ -83,32 +83,29 @@ models:
   # here keeps its own frontmatter model/effort under either profile.
   profiles:
 
-    # Cost-optimized tier. Every non-Haiku agent is already sonnet at
-    # the balanced tier except product-manager/architect (opus); those
-    # two stay on opus — downgrading them to sonnet would undercut the
-    # exact reasoning quality Task 30 (FR-HM14 PR-B) exists to protect
-    # — but drop from effort: high to effort: medium. Haiku-backed
-    # utilities are unchanged: they carry no effort key today (Task 7:
-    # Claude Code silently ignores effort on Haiku 4.5).
-    economy:
+    # Cost-optimized tier. Currently EMPTY: it saves nothing over
+    # balanced. It used to drop product-manager/architect from effort:
+    # high to medium, but medium became their frontmatter (ADR-001
+    # amendment 2026-12-30), and no cheaper setting for them has
+    # evidence yet. Every other non-Haiku agent is already on sonnet.
+    economy: {}
+
+    # Quality-optimized tier (ADR-001 amendment 2026-12-30).
+    # product-manager and architect go back up from effort: medium to
+    # high, and security-reviewer goes from sonnet to opus. Fable (the
+    # `fable` alias, Fable 5.2 at the time of the amendment) is not
+    # used: at twice the price it did not beat Opus on any case in the
+    # tier sweep (docs/testing.md, "Tier sweep").
+    premium:
       product-manager:
         model: opus     # unchanged
-        effort: medium  # was: high
+        effort: high    # was: medium
       architect:
         model: opus     # unchanged
-        effort: medium  # was: high
-
-    # Quality-optimized tier (ADR-001 amendment 2026-12-30). Only the
-    # security gate moves: security-reviewer goes from sonnet to opus
-    # at the same effort. product-manager and architect are NOT
-    # listed: they already run on opus at effort: high in the balanced
-    # tier, and Fable (the `fable` alias, Fable 5.2 at the time of
-    # the amendment) at twice the price did not beat Opus on any
-    # case in the tier sweep (docs/testing.md, "Tier sweep").
-    premium:
+        effort: high    # was: medium
       security-reviewer:
         model: opus     # was: sonnet
-        effort: high    # same as frontmatter
+        effort: high    # unchanged
 
   # Advisory outside Claude Code (FR-HM15). Claude Code applies
   # models.agents/models.profile directly via the Agent tool's
