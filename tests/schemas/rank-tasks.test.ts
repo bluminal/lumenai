@@ -10,7 +10,8 @@
 
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -52,7 +53,10 @@ function plan(input: Input): string {
 }
 
 function lint(markdown: string) {
-  const result = spawnSync(process.execPath, [LINT_PLAN, '/dev/stdin'], { input: markdown, encoding: 'utf8' });
+  // A file, not /dev/stdin: a piped stdin cannot be reopened by path on Linux.
+  const file = join(mkdtempSync(join(tmpdir(), 'rank-tasks-')), 'plan.md');
+  writeFileSync(file, markdown);
+  const result = spawnSync(process.execPath, [LINT_PLAN, file], { encoding: 'utf8' });
   return JSON.parse(result.stdout) as { counts: { CRITICAL: number; HIGH: number; MEDIUM: number }; findings: unknown[] };
 }
 
