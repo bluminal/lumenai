@@ -1710,6 +1710,22 @@ in plan quality but not a small one, and a small difference in total cost
 could be chance. The two halves of the change are tested together, so a
 failure in stage 2 does not say which half caused it.
 
+### Continuation, fixed before the second paid run
+
+The first part of the test ended undecided, because the "before" run did not
+fit in the $25 limit. The limit was then raised to $29 for everything, and
+$13.70 of it is already spent. Only the limit changes. The measures, the
+judging and the pass rule stay as fixed above, and all of the judging is still
+to be done.
+
+- The "before" run is the command exactly as shipped in 2.12.0. It stays
+  pinned to 2.12.0 although newer releases exist, so that both sides differ
+  only in the change under test.
+- $2.30 is kept for judging, so the run's ceiling is $12.70. That leaves $0.30
+  for what is still in progress when the watchdog stops a run.
+- If the run is stopped or fails, it is not repeated and the result stays
+  "undecided".
+
 ### Results
 
 **Verdict: undecided.** The run with the change passed everything that could be
