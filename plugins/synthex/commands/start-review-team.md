@@ -85,7 +85,12 @@ Also read:
 - `lifecycle.submission_timeout_seconds` (default `300`) — displayed in the step 10 confirmation
 - `standing_pools.storage_root` (default `~/.claude/teams/standing`) — storage path for the pool
 
-Do not display resolution reasoning to the user. Resolved values are made explicit in the step 10 confirmation.
+**Multi-model from a setting needs the off switch.** When the user typed `--multi-model`, `multi_model` is `true`: they asked for it, so remember `multi_model_flag: true` for step 8. Otherwise `multi_model_flag` is `false`, and `multi_model` is `true` only when both of these hold (`<plugin-root>` is the installed plugin root (other hosts: `plugin_root` in `.synthex/state.json`)):
+
+1. `bash <plugin-root>/scripts/lib/config-get.sh standing_pools.default_multi_model false` prints `true`.
+2. `bash <plugin-root>/scripts/lib/config-get.sh --multi-model` prints `on` or `unset`. On `off`, any other output, or an error, `multi_model` is `false`; print `Multi-model review is switched off in your settings, so this pool uses native reviewers only. Pass --multi-model to start one that uses outside tools.`
+
+Do not display any other resolution reasoning to the user. Resolved values are made explicit in the step 10 confirmation.
 
 ---
 
@@ -132,7 +137,7 @@ When `multi_model: true`, run the multi-model-review preflight as defined in `mu
 
 ### Step 5a. Sandbox-Yolo Spawn Confirmation (ADR-003 / D27 / FR-MMT21)
 
-For each external CLI in the resolved roster (codex, claude, gemini, bedrock, llm, ollama, grok, cursor — anything routed through a `*-review-prompter` adapter; for grok and cursor, `sandbox-yolo` runs as `read-only`, multi-model-review D29), look up the resolved value of `multi_model_review.external_permission_mode.<cli-name>` from `.synthex/config.yaml` (falling back to `plugins/synthex/config/defaults.yaml`).
+For each external CLI in the resolved roster (codex, claude, gemini, bedrock, llm, ollama, grok, cursor — anything routed through a `*-review-prompter` adapter; for grok and cursor, `sandbox-yolo` runs as `read-only`, multi-model-review D29), look up `multi_model_review.external_permission_mode.<cli-name>` with `scripts/lib/config-get.sh` from the plugin root (project, personal, then default settings).
 
 **grok and cursor never count as `sandbox-yolo` here.** For them `sandbox-yolo` is a no-op alias of `read-only` (multi-model-review D29): their runners add no OS sandbox and no tools. When grok or cursor resolves to `sandbox-yolo`, print the info line `<cli-name> sandbox-yolo runs as read-only (D29)` instead of the warning, and do not prompt for it.
 
@@ -252,7 +257,7 @@ Create `~/.claude/teams/standing/<name>/` and write `~/.claude/teams/standing/<n
   "pool_state": "idle",
   "standing": true,
   "reviewers": ["<agent-name>", ...],
-  "multi_model": <true|false>,
+  "multi_model": <true|false>, "multi_model_flag": <true|false>,
   "ttl_minutes": <number>,
   "host_pid": <current process PID>,
   "host_session_id": "<current Claude Code session ID>",
@@ -277,7 +282,7 @@ Read the current `~/.claude/teams/standing/index.json` (create an empty index if
       "pool_state": "idle",
       "standing": true,
       "reviewers": ["<agent-name>", ...],
-      "multi_model": <true|false>,
+      "multi_model": <true|false>, "multi_model_flag": <true|false>,
       "ttl_minutes": <number>,
       "spawned_at": "<ISO 8601 UTC timestamp>",
       "last_active_at": "<ISO 8601 UTC timestamp>"

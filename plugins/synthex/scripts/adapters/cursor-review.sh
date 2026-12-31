@@ -9,7 +9,7 @@
 # builds.
 #
 # Usage:
-#   cursor-review.sh --input <envelope.json> [--envelope-out <path>]
+#   cursor-review.sh --input <envelope.json> [--envelope-out <path>] [--multi-model]
 #     <envelope.json> is the FR-MR9 input envelope: {command,
 #     context_bundle, config: {model, family, raw_output_path,
 #     judge_mode_prompt?}}. config.model and config.family fall back to
@@ -17,6 +17,10 @@
 #     Prints the envelope on stdout and, with --envelope-out, also writes it
 #     there atomically so a depth-1 host can background this script and poll
 #     for the file.
+#     Sends nothing when anyone switched multi-model review off
+#     (config-get.sh --multi-model), unless --multi-model is passed: only
+#     for a run where the user typed that flag. The envelope cannot say so,
+#     because project settings are copied into it.
 #   cursor-review.sh --auth-check
 #     Runs the D26 model/family guard, then `cursor-agent status --format
 #     json` under the same isolation, bounded by min(30 s, the review budget
@@ -139,16 +143,18 @@ RETRY_TEXT="Your previous response could not be parsed as JSON. Respond with ONL
 MODE=""
 INPUT=""
 ENVELOPE_OUT=""
+TYPED_FLAG=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --input) INPUT="${2:-}"; MODE="review"; shift 2 || shift ;;
     --envelope-out) ENVELOPE_OUT="${2:-}"; shift 2 || shift ;;
     --auth-check) MODE="auth"; shift ;;
+    --multi-model) TYPED_FLAG=1; shift ;;
     *) printf 'cursor-review.sh: unknown argument "%s"\n' "$1" >&2; exit 2 ;;
   esac
 done
 if [ -z "$MODE" ]; then
-  printf 'cursor-review.sh: usage: --input <envelope.json> [--envelope-out <path>] | --auth-check\n' >&2
+  printf 'cursor-review.sh: usage: --input <envelope.json> [--envelope-out <path>] [--multi-model] | --auth-check\n' >&2
   exit 2
 fi
 if [ "$MODE" = "review" ] && { [ -z "$INPUT" ] || [ ! -r "$INPUT" ]; }; then
@@ -930,6 +936,15 @@ if ! { : > "$STDERR_LOG"; } 2>/dev/null; then
   fail unknown_error "cursor-review.sh cannot write raw_output_path $BAD_RAW (or its .stderr.log); no cursor-agent call was made."
 fi
 
+
+# The off switch comes first: nothing is spawned, no code leaves. An answer
+# other than on or unset (an error included) counts as off.
+if [ "$TYPED_FLAG" != 1 ]; then
+  case "$(bash "$CONFIG_GET" --multi-model "$(env_get command)" 2>/dev/null || true)" in
+    on|unset) ;;
+    *) fail cli_failed "Multi-model review is switched off in your settings, so no code was sent to Cursor." ;;
+  esac
+fi
 
 # D29: parent-mediated is unsupported; sandbox-yolo is a no-op alias of
 # read-only. The CLI is never spawned for an unsupported mode.

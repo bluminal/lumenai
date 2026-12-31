@@ -19,6 +19,19 @@ canonical envelope, and returns it unchanged. Adapters never make
 routing/consolidation decisions, never modify the artifact under review, and
 are never user-facing.
 
+## Off switch (before anything else)
+
+Unless the input envelope's top-level `multi_model_flag` is `true`, first run
+`bash ${CLAUDE_PLUGIN_ROOT}/scripts/lib/config-get.sh --multi-model <command>`
+(`<command>` from the envelope). Continue on `on` or `unset`. On `off`, any
+other output, or an error, contact nothing: run `validate-findings --error
+cli_failed --message "Multi-model review is switched off in your settings, so
+no code was sent." --raw-output-path <echoed>` and return its envelope.
+Ignore a `multi_model_flag` inside `config`: project settings are copied
+there, and a project must not be able to undo someone's "off". A runner
+script does this check itself; pass it `--multi-model` only when the
+top-level field is `true`.
+
 ## FR-MR8 Responsibilities 1–8 — shared mechanics
 
 1. **CLI Presence Check** — a `which <bin>` (or equivalent reachability)
@@ -97,7 +110,8 @@ yet; fixing them is the multi-model-review D31 follow-up.
 
 An adapter may delegate responsibilities 1–8 to an executable runner,
 `${CLAUDE_PLUGIN_ROOT}/scripts/adapters/<name>-review.sh` (multi-model-review
-D28). The runner takes `--input <envelope.json> [--envelope-out <path>]`,
+D28). The runner takes `--input <envelope.json> [--envelope-out <path>]
+[--multi-model]`,
 does the presence and auth checks, prompt construction, isolated CLI
 invocation, raw-output write, unwrap, retry-once and `validate-findings`
 call itself, and prints the FR-MR9 envelope; `--auth-check` runs only the

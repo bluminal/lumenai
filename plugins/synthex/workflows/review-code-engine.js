@@ -777,6 +777,7 @@ if (multiModel && multiModel.enabled) {
           .filter((r) => r.agentType)
           .map((r) => r.agentType.replace(/^synthex:/, '')),
         config: multiModel.config || {},
+        multi_model_flag: multiModel.multi_model_flag === true,
         per_reviewer_timeout_seconds: multiModel.perReviewerTimeoutSeconds || 180,
       }),
       {

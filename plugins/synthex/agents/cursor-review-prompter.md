@@ -19,11 +19,11 @@ Advisory slug table (still set `family`):
 
 | family | example slugs |
 |---|---|
-| `anthropic` | `claude-opus-5-thinking-high`, `claude-sonnet-5-thinking-high` |
+| `anthropic` | `claude-opus-5-thinking-high` |
 | `openai` | `gpt-5.6-sol-high`, `gpt-5.3-codex` |
 | `google` | `gemini-3.7-flash-high` |
 | `xai` | `cursor-grok-4.5-high` |
-| `unknown` | `composer-2.5` (lineage unconfirmed), anything else |
+| `unknown` | `composer-2.5`, anything else |
 
 ## Permission Model (ADR-003 / D27, FR-MMT21)
 
@@ -31,11 +31,13 @@ Resolved per `multi_model_review.external_permission_mode.cursor`. **Pattern 1 (
 
 ## Behavior (FR-MR8 Responsibilities 1–8)
 
+**Off switch:** the runner checks it. Add `--multi-model` only if the envelope's top-level `multi_model_flag` is `true`.
+
 ### 1. CLI Presence Check
 
 The runner checks `command -v cursor-agent`. Missing → `cli_missing` with the install one-liner below.
 
-**Safe-name assertion (Task 88):** The binary name `cursor-agent` is HARDCODED in the runner; the adapter does NOT derive the binary name from any config key (`external-permission-mode-key-validation.test.ts` allows only `{codex, claude, gemini, bedrock, llm, ollama, grok, cursor, default}`). CWE-20. The adapter never uses `agent`, the installer's other name for the same CLI, which can be Grok's.
+**Safe-name assertion (Task 88):** The binary name `cursor-agent` is HARDCODED in the runner; the adapter does NOT derive the binary name from any config key (`external-permission-mode-key-validation.test.ts` allows only `{codex, claude, gemini, bedrock, llm, ollama, grok, cursor, default}`). CWE-20. The adapter never uses `agent`, the installer's other name, which can be Grok's.
 
 ### 2. Auth Check
 
@@ -43,7 +45,7 @@ The runner checks `command -v cursor-agent`. Missing → `cli_missing` with the 
 
 ### 3. Prompt Construction
 
-Write the FR-MR9 input envelope you received (`command`, `context_bundle`, `config`, including `config.judge_mode_prompt` when present) unchanged to `.synthex/tmp/cursor-review-prompter-<uuid>.input.json`, where `<uuid>` is the one in `config.raw_output_path`. Write the file directly; do not build it with shell variables.
+Write the FR-MR9 input envelope you received, all of it (`config.judge_mode_prompt` too), unchanged to `.synthex/tmp/cursor-review-prompter-<uuid>.input.json`, where `<uuid>` is the one in `config.raw_output_path`. Write the file directly; do not build it with shell variables.
 
 ### 4. CLI Invocation
 

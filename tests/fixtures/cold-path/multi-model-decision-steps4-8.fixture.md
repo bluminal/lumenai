@@ -13,7 +13,8 @@ When the decision framework selects the multi-model branch, invoke the `multi-mo
 - `artifact_path` from the target parameter
 - `touched_files` computed from the diff
 - `native_reviewers` from `code_review.reviewers` config (or `--reviewers` flag), minus any `- prompt:` entry (see the preamble above)
-- `config`: the resolved `multi_model_review` block
+- `config`: the resolved `multi_model_review` block: `defaults.yaml`, then `~/.config/synthex/config.yaml` (`$XDG_CONFIG_HOME`), `.synthex/config.yaml` and `.synthex/config.local.yaml` on top, later files winning. Exception: for `per_reviewer`, the personal file wins
+- `multi_model_flag`: `true` only when the user typed `--multi-model` for this run, else `false`. Never take it from a settings file: it lets the run go past someone's "off"
 - `per_reviewer_timeout_seconds`: from `multi_model_review.per_reviewer_timeout_seconds` (default 180)
 
 The orchestrator returns the unified consolidated envelope. Merge any prompt-file reviewer's findings into its `report` first (see the preamble above), then render that report as the command's final output, prefixed with the path-and-reason header per D21 (Step 7 below).

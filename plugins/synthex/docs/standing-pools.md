@@ -138,6 +138,8 @@ When you start a pool with `--multi_model`, each review also runs the `multi-mod
 /synthex:start-review-team --name my-pool --multi_model
 ```
 
+**Switched off:** with multi-model review switched off in any settings file, `default_multi_model: true` is ignored, and reviews skip multi-model pools unless they were started by typing the flag above.
+
 **Reviewer requirements:** Only these four reviewers support multi-model mode in v1: `code-reviewer`, `security-reviewer`, `design-system-agent`, `performance-engineer`. Other reviewers (e.g., `quality-engineer`) are not compatible with multi-model pools in v1.
 
 **Cost:** Multi-model reviews cost roughly 2–3× a native-only review, depending on how many external adapters are configured.

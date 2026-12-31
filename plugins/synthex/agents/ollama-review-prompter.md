@@ -28,6 +28,8 @@ Sandbox flags do not apply (FR-MR26) — Ollama runs as a local server with no r
 
 ## Behavior (FR-MR8 Responsibilities 1–8)
 
+**Off switch:** first do that check in adapter-common.md. If off, contact nothing.
+
 ### 1. CLI Presence Check
 
 Run `which ollama` AND probe `curl -sf http://localhost:11434/api/tags`. Either failure → `validate-findings --error cli_missing --message "curl -fsSL https://ollama.com/install.sh | sh; then ollama serve"`.

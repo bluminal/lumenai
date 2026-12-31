@@ -16,6 +16,7 @@ Filter pools in the index:
 - `standing: true`
 - `pool_state` is NOT `draining` or `stopping`
 - TTL has not expired: `now - last_active_at < ttl_minutes * 60`
+- **Off switch:** skip a pool with `multi_model: true` when multi-model review is switched off here, unless its entry has `multi_model_flag: true` (someone typed `--multi-model` when starting it). Check once with `bash <plugin-root>/scripts/lib/config-get.sh --multi-model performance-audit` (`<plugin-root>` is the installed plugin root (other hosts: `plugin_root` in `.synthex/state.json`)): `on` and `unset` are fine; `off`, any other output, or an error means off. For each pool skipped this way, print: `"Skipping pool '{name}': it sends code to outside tools, and multi-model review is switched off in your settings."`
 
 **Stale-pool detection (FR-MMT22):** During filtering, if a pool meets EITHER stale condition:
   - Condition 1: The pool's `metadata_dir` no longer exists on disk
