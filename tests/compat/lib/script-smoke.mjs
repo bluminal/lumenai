@@ -740,6 +740,56 @@ function lintPlanNodeGuardFallbackCase(ctx) {
 }
 
 // ---------------------------------------------------------------------------
+// scripts/rank-tasks.mjs - which tracker tasks can be picked, in what order.
+// Same shape as lint-plan.mjs above: a node shebang and no bash entrypoint.
+// The fallback case proves the calling `command -v node` guard degrades
+// cleanly - the condition under which docs/rank-tasks-rubric.md takes over.
+// ---------------------------------------------------------------------------
+
+function rankTasksHappyPathCase(ctx) {
+  const pathDir = ctx.buildRestrictedPath(true);
+  const nodeBin = join(pathDir, 'node');
+  const inputPath = join(ctx.workDir, 'tasks.json');
+  writeFileSync(inputPath, JSON.stringify({
+    tasks: [
+      { task_ref: 'A-1', title: 'Low, but blocks the urgent one', status: 'pending', priority: 'low' },
+      { task_ref: 'A-2', title: 'Urgent', status: 'pending', priority: 'urgent', blockers: ['A-1'] },
+      { task_ref: 'A-3', title: 'High', status: 'pending', priority: 'high' },
+    ],
+  }));
+  const result = spawnSync(nodeBin, [ctx.scriptAbsPath, inputPath], {
+    cwd: ctx.workDir,
+    env: { PATH: pathDir },
+    encoding: 'utf8',
+    timeout: 20_000,
+  });
+  assert(result.status === 0, `rank-tasks.mjs exited ${result.status}: ${result.stderr}`);
+  const order = JSON.parse(result.stdout).eligible.map((t) => t.task_ref).join(',');
+  assert(order === 'A-1,A-3', `expected the blocker of the urgent task first, got: ${order}`);
+}
+
+function rankTasksNodeGuardFallbackCase(ctx) {
+  const pathDir = ctx.buildRestrictedPath(false);
+  const bash = join(pathDir, 'bash');
+  const guardScript = [
+    'if command -v node >/dev/null 2>&1; then',
+    `  node "${ctx.scriptAbsPath}" tasks.json`,
+    'else',
+    '  echo "rank-tasks: node not found; falling back to docs/rank-tasks-rubric.md." >&2',
+    '  exit 3',
+    'fi',
+  ].join('\n');
+  const result = spawnSync(bash, ['-c', guardScript], {
+    cwd: ctx.workDir,
+    env: { PATH: pathDir },
+    encoding: 'utf8',
+    timeout: 20_000,
+  });
+  assert(result.status === 3, `expected the node-guard fallback to exit 3, got ${result.status}: ${result.stderr}`);
+  assert(/node not found/.test(result.stderr), `expected a node-not-found message, got: ${result.stderr}`);
+}
+
+// ---------------------------------------------------------------------------
 // scripts/lint-prd.mjs - PRD structural + provenance audit
 // (FR-HM26). Same shape as
 // lint-plan.mjs above: a node shebang and no bash entrypoint, so the
@@ -1549,6 +1599,16 @@ export const SMOKE_CASES = {
     {
       name: 'missing node fallback: the calling `command -v node` guard degrades to a clean non-zero exit with a message',
       run: (ctx) => lintPlanNodeGuardFallbackCase(ctx),
+    },
+  ],
+  'scripts/rank-tasks.mjs': [
+    {
+      name: 'happy path: a low task that blocks an urgent one is ranked first (node present)',
+      run: (ctx) => rankTasksHappyPathCase(ctx),
+    },
+    {
+      name: 'missing node fallback: the calling `command -v node` guard degrades to a clean non-zero exit with a message',
+      run: (ctx) => rankTasksNodeGuardFallbackCase(ctx),
     },
   ],
   'scripts/lint-prd.mjs': [
