@@ -1,7 +1,7 @@
 ---
 name: write-implementation-plan
 description: "Turn a PRD into a prioritized, parallelizable implementation plan via multi-agent review."
-argument-hint: "[requirements_path] [plan_path] [--loop]"
+argument-hint: "[requirements_path] [plan_path] [--loop] [--profile <economy|balanced|premium>]"
 compatibility: "Requires a shell tool; node or jq optional"
 metadata:
   short-description: "Turn a PRD into a prioritized, parallelizable implementation plan via multi-agent review."

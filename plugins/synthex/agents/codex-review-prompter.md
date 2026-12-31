@@ -26,7 +26,7 @@ Resolved per `multi_model_review.external_permission_mode.codex`:
 | `read-only` | Pattern 1 — Step 4 as written |
 | `sandbox-yolo` | Pattern 2 — Step 4 inside an OS sandbox (`sandbox-exec` macOS / `bwrap` Linux) with `--sandbox danger-full-access`; needs spawn confirmation |
 
-**Pattern 3 is not implemented.** It must drive the `codex app-server` protocol (`initialize`, `thread/start`, `turn/start`; proxy `item/*/requestApproval` to the parent Claude session), which this adapter does not do. Do not probe `codex app-server --help`: it exits 0 either way.
+**Pattern 3 is not implemented.** It must drive the `codex app-server` protocol (`initialize`, `thread/start`, `turn/start`; proxy `item/*/requestApproval` to the parent Claude session), not done here. Do not probe `codex app-server --help`: it always exits 0.
 
 **`--output-schema` (FR-HM28):** pass the strict `agents/_shared/codex-findings.schema.json`; `validate-findings` re-applies the canonical rules.
 
@@ -38,15 +38,17 @@ Resolve `multi_model_review.sandbox_profile_path` (default `plugins/synthex/conf
 sandbox-exec -D CWD_PATH=$PWD -D HOME_PATH=$HOME -f <sandbox_profile_path> codex exec --sandbox danger-full-access ...
 ```
 
-If unreadable, abort `error_code: cli_failed`: "Pattern 2 (sandbox-yolo) sandbox profile not found at <sandbox_profile_path>." On Linux, require `which bwrap`, then `bwrap <flags>` + the same command, else `cli_failed`. Create `$LAST` under `/tmp` (the profile allows writes only there). Step 0 is mandatory only for Pattern 2; Pattern 1 skips it.
+If unreadable, abort `cli_failed`: "Pattern 2 (sandbox-yolo) sandbox profile not found at <sandbox_profile_path>." On Linux, require `which bwrap`, then `bwrap <flags>` + the same command, else `cli_failed`. Create `$LAST` under `/tmp` (the only place it may write). Step 0 is mandatory only for Pattern 2; Pattern 1 skips it.
 
 ## Behavior (FR-MR8 Responsibilities 1–8)
+
+**Off switch:** first do that check in adapter-common.md. If off, contact nothing.
 
 ### 1. CLI Presence Check
 
 Run `which codex`. Missing → `validate-findings --error cli_missing --message "npm install -g @openai/codex" --raw-output-path <echoed>`.
 
-**Safe-name assertion (Task 88):** The binary name `codex` is HARDCODED above; the adapter does NOT derive the binary name from any config key (`external-permission-mode-key-validation.test.ts` allows only `{codex, claude, gemini, bedrock, llm, ollama, grok, cursor, default}`). CWE-20.
+**Safe-name assertion (Task 88):** The binary name `codex` is HARDCODED; the adapter does NOT derive the binary name from any config key (`external-permission-mode-key-validation.test.ts` allows only `{codex, claude, gemini, bedrock, llm, ollama, grok, cursor, default}`). CWE-20.
 
 ### 2. Auth Check
 
@@ -66,11 +68,11 @@ env -u CODEX_API_KEY -u OPENAI_API_KEY codex exec --sandbox read-only --ephemera
   -o "$LAST" - < "$PROMPT" > "$RAW" 2> "$RAW.err"
 ```
 
-Drop the `env -u …` prefix only when opted in. `$RAW` (JSONL) = `raw_output_path`. Non-zero exit → `cli_failed` (`cli_auth_failed` if stderr mentions 401/login).
+Drop the `env -u …` prefix only if opted in. `$RAW` (JSONL) = `raw_output_path`. Non-zero exit → `cli_failed` (`cli_auth_failed` if stderr mentions 401/login).
 
 ### 5. Output Parsing
 
-Patterns 1 and 2: the answer is in `$LAST` (if empty, the last `agent_message` item's text), usage on the last `turn.completed`. A missing answer fails closed (empty jq output → `parse_failed`, never a clean success):
+Patterns 1 and 2: the answer is in `$LAST` (if empty, the last `agent_message` item's text), usage on the last `turn.completed`. A missing answer fails closed (empty jq output → `parse_failed`):
 
 ```bash
 [ -s "$LAST" ] || jq -rs 'map(select(.type=="item.completed" and .item.type=="agent_message"))|last|.item.text//empty' "$RAW" > "$LAST"

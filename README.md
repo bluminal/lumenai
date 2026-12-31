@@ -72,12 +72,13 @@ The organization spans the full software lifecycle: **discover, build, ship, ope
 | **Metrics Analyst** | DORA metrics, HEART/AARRR frameworks, OKR tracking | Advisory |
 | **Retrospective Facilitator** | Structured retrospectives, improvement item tracking | Planning + Advisory |
 
-#### Commands (12)
+#### Commands (13)
 
 | Command | Purpose | Agents Orchestrated |
 |---------|---------|-------------------|
 | **init** | Initialize project configuration and directories | -- |
 | **next-priority** | Execute next highest-priority tasks | Tech Lead |
+| **write-prd** | Author a PRD from supplied and discovered sources, with a provenance tag on every requirement | Product Manager |
 | **refine-requirements** | Improve PRD clarity through multi-agent review | PM + Tech Lead + Lead Frontend Engineer |
 | **write-implementation-plan** | Transform PRD into implementation plan | PM + Architect + Design System Agent + Tech Lead |
 | **review-code** | Multi-perspective code review | Code Reviewer + Security Reviewer + Performance Engineer (opt.) |
@@ -99,7 +100,7 @@ Multi-model review fans review prompts out to multiple LLM-family proposers (Ope
 
 The primary benefit: catching correlated-error blind spots — bugs and issues that any single LLM family would miss but that show up when multiple families review independently.
 
-**Off by default.** Opt in via `/synthex:init` (interactive prompt) or by editing `.synthex/config.yaml`. CLI-only — Synthex does not store API keys. Setting `multi_model_review.enabled: false` in your user config (`~/.config/synthex/config.yaml`) keeps it off in every repo, whatever a given repo's committed config asks for — see [Configuration](plugins/synthex/README.md#where-settings-can-live).
+**Off by default.** Opt in via `/synthex:init` (interactive prompt) or by editing `.synthex/config.yaml`. CLI-only — Synthex does not store API keys. Setting `multi_model_review.enabled: false` in your user config (`~/.config/synthex/config.yaml`) keeps it off in every repo, whatever a given repo's committed config asks for (`no` and `off` work too; only typing `--multi-model` goes past it) — see [Configuration](plugins/synthex/README.md#where-settings-can-live).
 
 See [`docs/specs/multi-model-review/architecture.md`](docs/specs/multi-model-review/architecture.md) for the full design and [`docs/specs/multi-model-review/adapter-recipes.md`](docs/specs/multi-model-review/adapter-recipes.md) for per-adapter setup.
 

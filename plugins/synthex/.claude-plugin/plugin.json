@@ -1,7 +1,7 @@
 {
   "name": "synthex",
-  "version": "2.12.0",
-  "description": "AI agents modeled after a software startup org chart — specialized roles that synthesize to discover, build, ship, operate, and learn from complete, production-quality software.",
+  "version": "2.13.1",
+  "description": "AI agents modeled after a software startup org chart — specialized roles that synthesize to discover, build, ship, operate, and learn from complete, production-quality software. Optional economy and premium profiles trade cost for quality.",
   "author": {
     "name": "Bluminal Labs"
   },
@@ -43,6 +43,7 @@
     "./commands/loop.md",
     "./commands/next-priority.md",
     "./commands/refine-requirements.md",
+    "./commands/write-prd.md",
     "./commands/write-implementation-plan.md",
     "./commands/review-code.md",
     "./commands/write-adr.md",

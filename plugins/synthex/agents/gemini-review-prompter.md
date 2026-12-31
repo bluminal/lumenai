@@ -34,6 +34,8 @@ A missing/unreadable profile is NOT a sandbox. Resolve `multi_model_review.sandb
 
 ## Behavior (FR-MR8 Responsibilities 1–8)
 
+**Off switch:** first do that check in adapter-common.md. If off, contact nothing.
+
 ### 1. CLI Presence Check
 
 Run `which gemini`. Missing → `validate-findings --error cli_missing --message "npm install -g @google/gemini-cli"`.

@@ -5,6 +5,30 @@ All notable changes to LumenAI and its plugins are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [synthex 2.13.1] - 2026-12-31
+
+### Fixed
+
+- (synthex) let a personal "off" stop multi-model review everywhere
+
+## [synthex 2.13.0] - 2026-12-30
+
+### Added
+
+- (synthex) fold new sources into an existing PRD in refine-requirements
+- (synthex) add /synthex:write-prd
+- (synthex) add provenance tagging to the PRD template
+- (synthex) add lint-prd.mjs, a structural and provenance audit for PRDs
+- (synthex) add a source-set mode to assemble-bundle.sh
+
+### Fixed
+
+- (synthex) treat an inferred acceptance criterion as an assumption
+- (synthex) stop the Product Manager asking older PRDs for provenance tags
+- (synthex) keep refine-requirements from opening the amendment doc on an ordinary run
+- (synthex) make lint-prd report from any path and skip code blocks
+- (synthex) number the provenance sections after the diagrams section
+
 ## [synthex 2.12.0] - 2026-12-30
 
 ### Added

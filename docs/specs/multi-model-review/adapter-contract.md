@@ -27,6 +27,7 @@ The orchestrator invokes each adapter via the Task tool with this JSON shape:
 ```json
 {
   "command": "review-code | write-implementation-plan",
+  "multi_model_flag": false,
   "context_bundle": {
     "manifest": { "...": "..." },
     "files": [

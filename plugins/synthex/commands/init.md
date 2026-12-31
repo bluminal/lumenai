@@ -31,7 +31,7 @@ Check if `@{config_path}` already exists.
 
 - **If it doesn't exist:** Proceed to create it.
 - **If it exists:** Do Step 1a first. If the user answered its question, go to Step 2. Otherwise inform them that a configuration already exists and ask if they want to review it, reset it to defaults (the old file is saved as a backup), or leave its settings as they are.
-  **Before a reset,** look for lines in the file that switch multi-model review off (`enabled: false` anywhere under `multi_model_review`, or `default_multi_model: false` under `standing_pools`). If there are any, ask the "Keep it off?" question from Step 1a first. If the user keeps it off, put those lines back right after Step 2.
+  **Before a reset,** look for lines in the file that switch multi-model review off (`false`, `no` or `off` for an `enabled` anywhere under `multi_model_review`, or for `default_multi_model` under `standing_pools`). If there are any, ask the "Keep it off?" question from Step 1a first. If the user keeps it off, put those lines back right after Step 2.
 
 #### 1a. Offer to Clean Up an Old Copy of the Defaults
 
@@ -299,10 +299,11 @@ Created:
 
 Next steps:
   1. Review .synthex/config.yaml and customize for your project
-  2. Create your PRD with the `write-implementation-plan` command
+  2. Create your PRD with /write-prd (pass --from <paths> to ground it in notes or specs)
   3. Or write your PRD manually at docs/reqs/main.md
 
 Available commands:
+  /write-prd                   — Author a PRD from supplied and discovered sources
   /write-implementation-plan   — Transform a PRD into an implementation plan
   /next-priority               — Execute the next highest-priority tasks
   /review-code                 — Multi-perspective code review

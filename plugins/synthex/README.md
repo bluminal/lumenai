@@ -154,6 +154,7 @@ Agents focused on understanding users, measuring outcomes, and driving improveme
 | `/list-loops` | Enumerate running and recently-terminal loops in the project. Read-only. | -- |
 | `/cancel-loop` | Cancel a loop by id, or `--all` running loops. Idempotent on terminal-status loops. | -- |
 | `/next-priority` | Execute next highest-priority tasks. Supports `--allow-skip` to skip blocked tasks and keep agents busy (see "Skipping Blocked Tasks" below), `--auto-decide` for unattended runs (see "Autonomous Decisions" below) `--in-cloud` / `execution_environment: cloud` for Cursor cloud subagents (see "Cloud Execution" below), and `--in-workspace` / `execution_environment: workspace` for Orca or Herdr child workspaces (see "Host Workspaces" below). | Tech Lead |
+| `/write-prd` | Author a PRD from supplied (`--from`) and discovered sources. Every requirement carries a provenance tag (`[S]`/`[U]`/`[D]`/`[A]`) and `lint-prd.mjs` blocks unconfirmed assumptions. | Product Manager |
 | `/write-implementation-plan` | Transform PRD into implementation plan | PM + Architect + Design System Agent + Tech Lead |
 | `/review-code` | Multi-perspective code review | Code Reviewer + Security Reviewer + Performance Engineer (opt.) |
 | `/write-adr` | Create Architecture Decision Record | Architect (interactive) |
@@ -212,9 +213,9 @@ Project settings beat user settings, matching [Claude Code's settings precedence
 Two narrow key classes break that order:
 
 - **User-owned — `multi_model_review.per_reviewer.*`.** Which external models are installed on a machine and what they are called is a fact about the machine, not the repo, so the user layer is consulted first. A repo asking for `qwen2.5-coder:32b` cannot override the model you actually pulled.
-- **Restrictive-wins — `multi_model_review.enabled` and any `multi_model_review.*.enabled`.** `false` in any hand-written layer disables it, the way Claude Code unions permission deny rules rather than replacing them. A repo cannot switch on sending your code to an external CLI when you have switched it off. (Plugin defaults do not vote here, so the shipped `false` is still just a default.)
+- **Restrictive-wins — `multi_model_review.enabled`, any `multi_model_review.*.enabled`, and `standing_pools.default_multi_model`.** Off in any hand-written layer disables it, the way Claude Code unions permission deny rules rather than replacing them. A repo cannot switch on sending your code to an external CLI when you have switched it off. (Plugin defaults do not vote here, so the shipped `false` is still just a default.) `false`, `no` and `off` all mean off, in any case, and so does anything Synthex cannot read, such as a broken value or a file it cannot open. In a git worktree, the main checkout's `.synthex/config.local.yaml` counts too.
 
-Setting these in your user config disables external review everywhere, whatever a repo asks for:
+Setting this in your user config disables external review everywhere, whatever a repo asks for. Only `--multi-model`, typed for one run or to start a pool, goes past it:
 
 ```yaml
 # ~/.config/synthex/config.yaml

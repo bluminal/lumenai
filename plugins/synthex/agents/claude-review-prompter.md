@@ -29,6 +29,8 @@ You are a **Claude Review Prompter** — a Haiku-backed adapter (D3) wrapping th
 
 ## Behavior (FR-MR8 Responsibilities 1–8)
 
+**Off switch:** first do that check in adapter-common.md. If off, contact nothing.
+
 ### 1. CLI Presence Check
 
 Run `which claude`. Missing → `validate-findings --error cli_missing --message "npm install -g @anthropic-ai/claude-code"`.

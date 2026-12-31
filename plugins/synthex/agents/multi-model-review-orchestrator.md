@@ -37,12 +37,15 @@ You receive a single object:
                                 e.g. ["code-reviewer", "security-reviewer"] for review-code
                                 e.g. ["architect", "design-system-agent", "tech-lead"] for write-implementation-plan
   config:                 object                                         (required)
-    multi_model_review.*: resolved config block from .synthex/config.yaml + defaults.yaml
+    multi_model_review.*: resolved config block (defaults, personal, project and project-local settings)
+  multi_model_flag:       boolean                                        (optional, default false)
+                                true only when the user typed --multi-model for this run, or the pool
+                                this review runs in was started with it (its `multi_model_flag`)
   per_reviewer_timeout_seconds: number                                   (optional, default 180)
 }
 ```
 
-The caller resolves `config` from `.synthex/config.yaml` merged onto `defaults.yaml` BEFORE invoking you. You do NOT re-read config from disk.
+The caller resolves `config` BEFORE invoking you. You do NOT re-read config from disk, except for the off switch in Step 0.
 
 ---
 
@@ -51,6 +54,12 @@ The caller resolves `config` from `.synthex/config.yaml` merged onto `defaults.y
 ### Step 0 — Preflight (FR-MR20)
 
 Before assembling the bundle, run preflight to fail-fast on missing CLIs or insufficient configuration.
+
+#### Off switch (before 0a)
+
+Unless `multi_model_flag` is `true`, run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/lib/config-get.sh --multi-model <command>` (`<command>` from the input). `on` or `unset`: continue. `off`, any other output, or an error: someone switched multi-model review off, or that could not be ruled out, so send nothing outside in this run. Treat `config.multi_model_review.reviewers` as empty, use the host session as the aggregator, skip Stage 3, and print `Multi-model review is switched off in your settings: native reviewers only.` The native reviewers still run.
+
+On other hosts (Codex, Gemini CLI, OpenCode, Grok, Hermes), or if `${CLAUDE_PLUGIN_ROOT}` is empty, use the installed plugin root: `plugin_root` from `.synthex/state.json`, else the directory two levels above the wrapper you were loaded from.
 
 #### 0a. Concurrent CLI presence + auth checks
 
@@ -140,7 +149,7 @@ If the host refuses a nested subagent (depth-1 hosts such as OpenCode, Grok Buil
 
 On other hosts (Codex, Gemini CLI, OpenCode, Grok, Hermes), or if `${CLAUDE_PLUGIN_ROOT}` is empty, use the installed plugin root: `plugin_root` from `.synthex/state.json`, else the directory two levels above the wrapper you were loaded from.
 
-**Runner scripts (multi-model-review D28):** if an adapter's CLI Invocation names a runner under `scripts/adapters/`, run it with `--input <file> --envelope-out <file>` (the FR-MR9 input envelope written to `.synthex/tmp/<adapter>-<uuid>.input.json`; backgrounded and polled when the host shell cap is below `per_reviewer_timeout_seconds`) instead of calling that CLI yourself, and use the envelope it writes; preflight 0a runs the runner's `--auth-check` as that adapter's auth check.
+**Runner scripts (multi-model-review D28):** if an adapter's CLI Invocation names a runner under `scripts/adapters/`, run it with `--input <file> --envelope-out <file>` (the FR-MR9 input envelope written to `.synthex/tmp/<adapter>-<uuid>.input.json`; backgrounded and polled when the host shell cap is below `per_reviewer_timeout_seconds`) instead of calling that CLI yourself (add `--multi-model` only when `multi_model_flag` is `true`), and use the envelope it writes; preflight 0a runs the runner's `--auth-check` as that adapter's auth check.
 
 Issue ONE parallel Task batch containing:
 
@@ -154,6 +163,7 @@ Issue ONE parallel Task batch containing:
   ```json
   {
     "command": "<command>",
+    "multi_model_flag": <multi_model_flag from your input, else false>,
     "context_bundle": { "manifest": ..., "files": [...] },
     "config": {
       "model": "<per_reviewer.<adapter>.model, or null for the adapter default>",
