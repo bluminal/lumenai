@@ -14,12 +14,12 @@ Improve a Product Requirements Document (PRD) by running it through a multi-agen
 | `requirements_path` | Path to the PRD markdown file | `docs/reqs/main.md` | No |
 | `specs_path` | Path to technical specifications directory | `docs/specs` | No |
 | `config_path` | Path to synthex project config | `.synthex/config.yaml` | No |
-| `--loop` | Enable native looping (FR-NL1/FR-NL2). When set, the command iterates per the "Native Looping" section below until the completion promise is emitted or `--max-iterations` is reached. | off | No |
+| `--loop` | Enable native looping (FR-NL1/FR-NL2); see Native Looping below. | off | No |
 | `--completion-promise <string>` | Promise text the agent emits as `<promise>X</promise>` to terminate the loop. | `ALLDONE<session_id>` (falls back to `ALLDONE<loop_id>`) | No |
 | `--max-iterations <int>` | Iteration cap. Hard ceiling 200. | `20` | No |
 | `--loop-isolated` | Fresh-subagent isolation mode per iteration. | off (shared-context default) | No |
 | `--name <slug>` | User-supplied loop-id slug `^[a-z0-9][a-z0-9-]{0,63}$`. | auto: `<command-slug>-<4-char-hex>` | No |
-| `--profile <economy\|balanced\|premium>` | Override `models.profile` for spawned reviewers (see Model Resolution). | `models.profile` config (`balanced`) | No |
+| `--profile <economy\|balanced\|premium>` | `economy` (cheaper, for routine work): product-manager on sonnet/high. `premium` (for high-stakes work): product-manager on opus/high. `premium` costs more: use it only if the user asks, or suggest it first. | `models.profile` config (`balanced`) | No |
 
 ### Model Resolution
 

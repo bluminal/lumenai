@@ -12,7 +12,7 @@ Create a Request for Comments (RFC) document for a significant technical proposa
 |-----------|-------------|---------|----------|
 | `title` | Short title describing the proposal | None | Yes |
 | `config_path` | Path to synthex project config | `.synthex/config.yaml` | No |
-| `--profile <economy\|balanced\|premium>` | Override `models.profile` for spawned reviewers (see Model Resolution). | `models.profile` config (`balanced`) | No |
+| `--profile <economy\|balanced\|premium>` | `economy` (cheaper, for routine work): product-manager, architect on sonnet/high. `premium` (for high-stakes work): product-manager, architect, security-reviewer on opus/high. `premium` costs more: use it only if the user asks, or suggest it first. | `models.profile` config (`balanced`) | No |
 
 ### Model Resolution
 

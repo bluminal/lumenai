@@ -12,12 +12,12 @@ Comprehensive, multi-perspective code review combining craftsmanship review, sec
 |-----------|-------------|---------|----------|
 | `target` | File paths, directory, or git diff range to review | staged changes (`git diff --cached`) | No |
 | `config_path` | Path to synthex project config | `.synthex/config.yaml` | No |
-| `--loop` | Enable native looping (FR-NL1/FR-NL2). When set, the command iterates per the "Native Looping" section below until the completion promise is emitted or `--max-iterations` is reached. | off | No |
+| `--loop` | Enable native looping (FR-NL1/FR-NL2); see Native Looping below. | off | No |
 | `--completion-promise <string>` | Promise text the agent emits as `<promise>X</promise>` to terminate the loop. | `ALLDONE<session_id>` (falls back to `ALLDONE<loop_id>`) | No |
 | `--max-iterations <int>` | Iteration cap. Hard ceiling 200. | `20` | No |
 | `--loop-isolated` | Fresh-subagent isolation mode per iteration. | off (shared-context default) | No |
 | `--name <slug>` | User-supplied loop-id slug `^[a-z0-9][a-z0-9-]{0,63}$`. | auto: `<command-slug>-<4-char-hex>` | No |
-| `--profile <economy\|balanced\|premium>` | Override `models.profile` for spawned reviewers. | `models.profile` config (`balanced`) | No |
+| `--profile <economy\|balanced\|premium>` | `economy` (cheaper, for routine work): no change. `premium` (for high-stakes work): security-reviewer on opus/high. `premium` costs more: use it only if the user asks, or suggest it first. With multi-model review, reviewers do not change. | `models.profile` config (`balanced`) | No |
 
 **Model Resolution:** Read `${CLAUDE_PLUGIN_ROOT}/docs/model-resolution.md` (D17). Other hosts resolve the plugin root via `.synthex/state.json`.
 

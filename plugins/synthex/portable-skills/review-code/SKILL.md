@@ -1,7 +1,7 @@
 ---
 name: review-code
 description: "Run craftsmanship, security, and optional performance review on a diff or file set in parallel."
-argument-hint: "[target] [--loop]"
+argument-hint: "[target] [--loop] [--profile <economy|balanced|premium>]"
 compatibility: "Requires a shell tool; node or jq optional"
 metadata:
   short-description: "Run craftsmanship, security, and optional performance review on a diff or file set in parallel."

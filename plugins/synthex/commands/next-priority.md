@@ -22,7 +22,7 @@ Automatically identify and execute the next highest-priority tasks from the impl
 | `--name <slug>` | User-supplied loop-id slug `^[a-z0-9][a-z0-9-]{0,63}$`. | auto: `<command-slug>-<4-char-hex>` | No |
 | `--auto-decide` | Take the recommended option at discretionary decision points instead of asking, and record each one (see Auto-Decide Mode). Never applies to `[H]` approval (Step 7). | off | No |
 | `--allow-skip` | Skip blocked tasks (unmet dependency, unapproved `[H]` gate) and keep walking the ranked list until `concurrent_tasks` actionable ones are found; report each skip. | off | No |
-| `--profile <economy\|balanced\|premium>` | Override `models.profile` for spawned reviewers (see Model Resolution). | `models.profile` config (`balanced`) | No |
+| `--profile <economy\|balanced\|premium>` | No effect here: no profile changes tech-lead, and agents it starts keep their own models. | `models.profile` config (`balanced`) | No |
 | `--in-cloud` | Force cloud execution for this call's parallel Tech Lead workers (FR-CA3). | off | No |
 | `--in-workspace` | Run each worker in a child workspace of the Orca or Herdr session you are in (FR-HW1). | off | No |
 | `--local` | Force local worktree execution for this call, overriding a project `next_priority.execution_environment` of `cloud` or `workspace`. | off | No |

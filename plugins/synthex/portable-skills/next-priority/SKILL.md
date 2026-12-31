@@ -1,7 +1,7 @@
 ---
 name: next-priority
 description: "Execute the next highest-priority implementation-plan tasks via the Tech Lead sub-agent."
-argument-hint: "[implementation_plan_path] [--loop]"
+argument-hint: "[implementation_plan_path] [--loop] [--profile <economy|balanced|premium>]"
 compatibility: "Requires a shell tool; node or jq optional"
 metadata:
   short-description: "Execute the next highest-priority implementation-plan tasks via the Tech Lead sub-agent."

@@ -1,7 +1,7 @@
 ---
 name: write-rfc
 description: "Create an RFC for a significant technical proposal via PM, Architect, and Security review."
-argument-hint: "<title>"
+argument-hint: "<title> [--profile <economy|balanced|premium>]"
 compatibility: "Requires a shell tool; node or jq optional"
 metadata:
   short-description: "Create an RFC for a significant technical proposal via PM, Architect, and Security review."

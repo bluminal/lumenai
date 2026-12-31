@@ -13,7 +13,7 @@ Conduct a full-stack performance analysis — quantifying bottlenecks, measuring
 | `scope` | Specific area to audit (e.g., `frontend`, `api`, `database`, `full-stack`) | `full-stack` | No |
 | `url` | URL to audit for frontend performance (Core Web Vitals) | None | No |
 | `config_path` | Path to synthex project config | `.synthex/config.yaml` | No |
-| `--profile <economy\|balanced\|premium>` | Override `models.profile` for this run. | `models.profile` config (`balanced`) | No |
+| `--profile <economy\|balanced\|premium>` | No effect here: no profile changes performance-engineer. | `models.profile` config (`balanced`) | No |
 
 **Model Resolution:** Read `${CLAUDE_PLUGIN_ROOT}/docs/model-resolution.md` (D17). Other hosts resolve the plugin root via `.synthex/state.json`.
 
