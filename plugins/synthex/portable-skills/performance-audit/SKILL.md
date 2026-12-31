@@ -1,7 +1,7 @@
 ---
 name: performance-audit
 description: "Run a full-stack performance audit quantifying bottlenecks against budgets with fixes."
-argument-hint: "[scope] [url]"
+argument-hint: "[scope] [url] [--profile <economy|balanced|premium>]"
 compatibility: "Requires a shell tool; node or jq optional"
 metadata:
   short-description: "Run a full-stack performance audit quantifying bottlenecks against budgets with fixes."

@@ -21,10 +21,11 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadDefaultsYaml, loadDefaultsYamlText } from '../helpers/load-defaults';
 import { PATH_AND_REASON_HEADER_REGEX } from './orchestrator-output';
+import { COMMAND_DESCRIPTIONS } from '../../plugins/synthex/scripts/generate-codex-skills.mjs';
 
 const ROOT = join(__dirname, '..', '..');
 const PLUGIN_ROOT = join(ROOT, 'plugins', 'synthex');
@@ -151,6 +152,65 @@ describe('Task 31 (FR-HM15, D29): Model Resolution paragraph', () => {
       const content = readFileSync(join(COMMANDS_DIR, file), 'utf-8');
       expect(content).toMatch(/\|\s*`--profile <economy\\?\|balanced\\?\|premium>`\s*\|/);
     });
+  });
+});
+
+// The agents each command starts itself with the shipped config. A profile
+// does not reach agents started by those agents.
+const STARTS: Record<string, string[]> = {
+  'next-priority.md': ['tech-lead'],
+  'performance-audit.md': ['performance-engineer'],
+  'refine-requirements.md': ['product-manager', 'tech-lead', 'lead-frontend-engineer'],
+  'review-code.md': ['code-reviewer', 'security-reviewer'],
+  'write-implementation-plan.md': ['product-manager', 'architect', 'design-system-agent', 'tech-lead'],
+  'write-rfc.md': ['architect', 'product-manager', 'tech-lead', 'security-reviewer'],
+};
+
+describe('the --profile row says what each profile changes, per defaults.yaml', () => {
+  const profileRow = (file: string) =>
+    readFileSync(join(COMMANDS_DIR, file), 'utf-8').split('\n').find((l) => l.startsWith('| `--profile'))!;
+
+  /** e.g. "product-manager, architect on sonnet/high", or "no change". */
+  function effect(deltas: Record<string, { model: string; effort: string }>, file: string): string {
+    const byTier = new Map<string, string[]>();
+    for (const [agent, { model, effort }] of Object.entries(deltas)) {
+      if (!STARTS[file].includes(agent)) continue;
+      const tier = `${model}/${effort}`;
+      byTier.set(tier, [...(byTier.get(tier) ?? []), agent]);
+    }
+    return [...byTier].map(([tier, agents]) => `${agents.join(', ')} on ${tier}`).join('; ') || 'no change';
+  }
+
+  it('covers every command that takes --profile', () => {
+    const withFlag = readdirSync(COMMANDS_DIR).filter((f) => f.endsWith('.md') && profileRow(f));
+    expect(withFlag.sort()).toEqual(Object.keys(STARTS).sort());
+  });
+
+  it('STARTS matches the reviewers in defaults.yaml', async () => {
+    const cfg = await loadDefaultsYaml();
+    const names = (list: Array<{ agent: string }>) => list.map((r) => r.agent);
+    expect(STARTS['review-code.md']).toEqual(cfg.code_review.reviewers);
+    expect(STARTS['refine-requirements.md']).toEqual(names(cfg.refine_requirements.reviewers));
+    expect(STARTS['write-implementation-plan.md']).toEqual(['product-manager', ...names(cfg.implementation_plan.reviewers)]);
+  });
+
+  it.each(Object.keys(STARTS))('%s', async (file) => {
+    const { economy, premium } = (await loadDefaultsYaml()).models.profiles;
+    const row = profileRow(file);
+    const [low, high] = [effect(economy, file), effect(premium, file)];
+    if (low === 'no change' && high === 'no change') {
+      expect(row).toContain(`No effect here: no profile changes ${STARTS[file].join(', ')}`);
+      return;
+    }
+    expect(row).toContain(`\`economy\` (cheaper, for routine work): ${low}.`);
+    expect(row).toContain(`\`premium\` (for high-stakes work): ${high}.`);
+    expect(row).toContain('`premium` costs more: use it only if the user asks, or suggest it first.');
+  });
+
+  it.each(Object.keys(STARTS))('the %s usage hint lists --profile', (file) => {
+    expect(COMMAND_DESCRIPTIONS[file.replace('.md', '') as keyof typeof COMMAND_DESCRIPTIONS].argumentHint).toContain(
+      '[--profile <economy|balanced|premium>]',
+    );
   });
 });
 

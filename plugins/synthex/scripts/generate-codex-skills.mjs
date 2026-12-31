@@ -89,12 +89,12 @@ export const COMMAND_DESCRIPTIONS = {
   },
   'next-priority': {
     description: 'Execute the next highest-priority implementation-plan tasks via the Tech Lead sub-agent.',
-    argumentHint: '[implementation_plan_path] [--loop]',
+    argumentHint: '[implementation_plan_path] [--loop] [--profile <economy|balanced|premium>]',
   },
   'refine-requirements': {
     description:
       'Run a PRD through multi-agent review for clarity and completeness, then apply the edits.',
-    argumentHint: '[requirements_path] [specs_path] [--from <path>]... [--loop]',
+    argumentHint: '[requirements_path] [specs_path] [--from <path>]... [--loop] [--profile <economy|balanced|premium>]',
   },
   'write-prd': {
     description:
@@ -104,12 +104,12 @@ export const COMMAND_DESCRIPTIONS = {
   'write-implementation-plan': {
     description:
       'Turn a PRD into a prioritized, parallelizable implementation plan via multi-agent review.',
-    argumentHint: '[requirements_path] [plan_path] [--loop]',
+    argumentHint: '[requirements_path] [plan_path] [--loop] [--profile <economy|balanced|premium>]',
   },
   'review-code': {
     description:
       'Run craftsmanship, security, and optional performance review on a diff or file set in parallel.',
-    argumentHint: '[target] [--loop]',
+    argumentHint: '[target] [--loop] [--profile <economy|balanced|premium>]',
   },
   'write-adr': {
     description: 'Create an Architecture Decision Record interactively with the Architect sub-agent.',
@@ -118,7 +118,7 @@ export const COMMAND_DESCRIPTIONS = {
   'write-rfc': {
     description:
       'Create an RFC for a significant technical proposal via PM, Architect, and Security review.',
-    argumentHint: '<title>',
+    argumentHint: '<title> [--profile <economy|balanced|premium>]',
   },
   'test-coverage-analysis': {
     description:
@@ -141,7 +141,7 @@ export const COMMAND_DESCRIPTIONS = {
   },
   'performance-audit': {
     description: 'Run a full-stack performance audit quantifying bottlenecks against budgets with fixes.',
-    argumentHint: '[scope] [url]',
+    argumentHint: '[scope] [url] [--profile <economy|balanced|premium>]',
   },
   star: {
     description: 'Ask whether the user wants to star the Lumenai repo on GitHub, then help them do it.',
