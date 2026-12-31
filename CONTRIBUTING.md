@@ -87,16 +87,24 @@ Setup for a source must let the user answer each of these. The answers are store
 | Schema element | What the user decides |
 |----------------|-----------------------|
 | Requirements document | Where it lives, and whether it is one document holding the standard markdown |
-| Implementation plan | Where it is created relative to the requirements (child, sibling, a fixed location, or kept in the repository), and whether it is one document holding the standard markdown |
+| Implementation plan | Where it is created relative to the requirements (child, sibling, a fixed location, or kept in the repository), and whether it is one document holding the standard markdown. In a tracker it may instead be derived from the in-scope items: Synthex renders them as the standard markdown and stores no plan document |
 | Phase and milestone | Headings inside the plan document, or one of the tool's own groupings |
 | Task | A row in the plan's table, a sub-page, or an item in a tracker |
 | Task status | Text in the plan, or a field in the tool, and which of the user's values mean `pending`, `in_progress`, `done` and `blocked` |
 | Complexity and dependencies | Plan columns, fields in the tool, or plan only |
 | Acceptance criteria | Plan text, the task item's body, or a field |
 | Decisions and open questions | Sections of the plan document, or somewhere else |
+| Order | When tasks are drawn from a tracker, which of the tool's fields rank them, and where unranked items go |
+| Owner | When several agents work from the same source, which field says who has a task, or none |
 | Scope | How Synthex tells its own items from everyone else's in a shared space, as a filter the user defines |
 
-Use structured answers for anything Synthex relies on mechanically: locations, the scope filter and the status mapping. Accept free-text guidance from the user for everything else, and pass it to the agents that read and write the source.
+Use structured answers for anything Synthex relies on mechanically: locations, the scope filter, the status mapping and the owner field. Accept free-text guidance from the user for everything else, and pass it to the agents that read and write the source.
+
+Three points apply when tasks are items in a tracker:
+
+- **A derived plan is a view, not a second copy.** The tracker holds the status. The rendered markdown has the standard sections and columns (rule 1) and is never committed.
+- **Taking a task means claiming it.** When the user names an owner field, an agent sets it before starting work, checks that the claim held, and leaves a task alone when another agent has it. It never takes a task from another holder.
+- **A run may supply a value for the scope filter**, such as which set of items to work on. It cannot replace the filter, and with no filter the source reads and writes nothing.
 
 ### What a source pull request contains
 
