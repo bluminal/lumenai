@@ -5,6 +5,17 @@ All notable changes to LumenAI and its plugins are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [synthex 2.13.3] - 2026-12-31
+
+### Changed
+
+- (synthex) say a few phrases, not two, differ from the tested wording
+- (synthex) plan writing merges findings itself and reads less
+- (synthex) record the finished lighter plan-writing test, passes its fixed rule
+- (synthex) fix the terms for the second plan-writing run before it starts
+- (synthex) record the lighter plan-writing results, undecided at the budget limit
+- (synthex) fix the design for the lighter plan-writing test before any paid run
+
 ## [synthex 2.13.2] - 2026-12-31
 
 ### Fixed
