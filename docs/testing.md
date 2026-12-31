@@ -1731,8 +1731,7 @@ to be done.
 **Verdict: pass.** All six rules fixed in advance hold, so by the rule the
 change is proposed: drop the `findings-consolidator` step from native plan
 review, and stop the main session reading the requirements and first draft in
-full. Nothing is changed here. The shipped command stays as it is until the
-maintainer decides.
+full. The maintainer then chose to adopt it; see "Adopted" at the end.
 
 It is a narrow pass on quality. The two signs of plan quality both lean
 towards the shipped command, by less than the rule needs to count. See "How
@@ -1839,12 +1838,21 @@ documents, small plans, or runs with user answers. The two halves of the change
 apart. The multi-model path, which has its own merging. Other hosts. Releases
 after 2.12.0.
 
-**If it is adopted.** The change has to be fitted to the current command, which
-has moved on since 2.12.0. `docs/agent-interactions.md` and ADR-002 describe
-the consolidator step in plan writing and would need updating. The agent itself
-stays, because `review-code`, `refine-requirements` and `write-rfc` use it.
-
 **Changes on main during the test.** #50 shipped in 2.13.0 and #70 in 2.13.1.
 #50 adds rules for writing requirements to `product-manager.md`. #70 changes how
 the command decides whether multi-model review is on. Neither touches the steps
 tested, so neither affects this result.
+
+### Adopted
+
+The change was then made to the current command. ADR-002 records the decision.
+`findings-consolidator` stays, because `review-code`, `refine-requirements` and
+`write-rfc` use it. The wording differs from the tested text in these places,
+and no paid run has been made with the final wording:
+
+- It is fitted around the multi-model switch that #70 changed.
+- The list of what carries over between review cycles now says the plan's path,
+  not its full text, to match the rest of the change.
+- A role that has to be performed inline, on a host without sub-agents, still
+  reads its files in full.
+- Two phrases are shorter, to stay inside the command's size limit.

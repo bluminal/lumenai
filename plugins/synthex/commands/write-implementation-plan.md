@@ -75,7 +75,7 @@ The iteration marker (`[loop <loop-id> iteration <N>/<max>]`) prints to stdout b
 You orchestrate the creation of a high-quality implementation plan through:
 1. Invoking the **Product Manager sub-agent** to gather requirements and draft the plan
 2. Running a cheap **structural audit** via the zero-token `lint-plan.mjs` script (FR-HM26) to catch template violations before invoking expensive reviewers
-3. Running a **peer review loop** where specialist sub-agents provide structured feedback, with findings deduplicated and grouped by the Findings Consolidator sub-agent (Haiku) before the PM consumes them
+3. Running a **peer review loop** where specialist sub-agents provide structured feedback, with duplicate findings merged in your brief to the PM
 4. Iterating until the plan is clear, complete, and compact enough for efficient agent consumption
 
 ---
@@ -121,12 +121,7 @@ Check for a project configuration file at `@{config_path}`. If it exists, load t
 
 ### 2. Read and Understand Requirements
 
-Read the PRD at `@{requirements_path}` thoroughly. Understand:
-- The product vision and purpose
-- Target users and their needs
-- All functional and non-functional requirements
-- What is explicitly out of scope
-- Success metrics
+Check that `@{requirements_path}` exists and list its headings. Do NOT read it in full: the Product Manager and every reviewer read it from its path. Open a single section only when a step needs it. (A role you must perform inline still reads its files in full.)
 
 ### 3. Gather Technical Context
 
@@ -172,6 +167,8 @@ Before peer review, run a fast structural audit (FR-HM26, zero-token). Run `plug
 
 Runs exactly once per draft cycle -- not re-invoked between review cycles.
 
+Do NOT read the draft in full here or during Step 6. Work from the PM's summary, the plan's headings and the lint output; you read the whole plan once, in Step 8.
+
 > **UNAFFECTED by multi-model.** It runs BEFORE the orchestrator (or the native-only path) — its sole job is structural validation of the draft markdown. It does not consume reviewer findings and is not part of the orchestrator's reviewer set.
 
 ### 6. Peer Review Loop
@@ -182,7 +179,7 @@ This is the core quality mechanism. The draft plan is reviewed by specialist sub
 
 1. **Structural Lint** (`lint-plan.mjs`, zero-token) — runs ONCE per draft (Step 5.5); PM addresses structural findings.
 2. **Peer Review** (all reviewers) — spawn FRESH reviewers IN PARALLEL; each is a new sub-agent, never resumed from a prior cycle.
-3. **Findings Consolidator** (Haiku-backed) — dedups/groups/sorts N reviewer outputs into a single attributed list.
+3. **Merge** — you merge duplicates while writing the PM's brief (Step 6c).
 4. **PM Addresses Feedback** — a new PM (launch rule, Step 4) addresses all CRITICAL and HIGH findings; PM has final say on requirements and asks the user for help when unsure.
 5. If CRITICAL/HIGH findings remain unaddressed, loop back to step 2 (up to `review_loops.max_cycles`); otherwise continue to **Compactness Review**, then **Write Final Plan**.
 
@@ -197,8 +194,8 @@ If multi-model is active, Read `${CLAUDE_PLUGIN_ROOT}/docs/plan-multi-model.md` 
 **Native-only active → spawn native reviewers directly:**
 
 When multi-model is NOT active (the switch above did not print `on`, for example after `multi_model_review.enabled: false`, AND no `--multi-model` flag, OR `--no-multi-model` flag is set): run today's native-only path byte-identically (FR-MR23). For each enabled reviewer in the configuration (legacy `agent: designer` means `design-system-agent`), launch a **fresh** sub-agent IN PARALLEL with:
-- The full draft implementation plan (current version)
-- The PRD for reference
+- The plan's path (current version, to read in full)
+- The PRD's path, for reference
 - The reviewer's specific focus area
 - Instructions to provide structured feedback
 - On cycles 2+: a compact summary of unresolved findings from the prior cycle (see Context Management below)
@@ -206,7 +203,7 @@ When multi-model is NOT active (the switch above did not print `on`, for example
 **Prompt-file reviewers:** when a `reviewers` entry is `- prompt: <path>`, Read `${CLAUDE_PLUGIN_ROOT}/docs/prompt-file-reviewers.md` and follow it; a bad path skips that one reviewer, never the review. On other hosts, resolve the plugin root from `.synthex/state.json`.
 
 **Context Management:** Each review cycle spawns **new** sub-agent instances — never resume prior reviewer agents. This prevents context exhaustion across multiple cycles. Between cycles, the orchestrating command carries forward only:
-1. The updated plan (full text — this is the artifact under review)
+1. The updated plan's path
 2. A compact findings summary: for each unresolved finding, one line with severity, title, and which reviewer raised it
 3. The current cycle number
 
@@ -249,21 +246,19 @@ Each reviewer must produce feedback in this structure:
 
 **Step 6c: Consolidate Findings**
 
-**Multi-model path:** The `multi-model-review-orchestrator` has already run the full consolidation pipeline (Stages 1–6) internally. The unified consolidated envelope returned in Step 6a contains the final `findings[]` with full attribution. Pass the consolidated findings directly to the Product Manager — do NOT invoke the `findings-consolidator` again (it would be redundant).
+**Multi-model path:** The `multi-model-review-orchestrator` has already run the full consolidation pipeline (Stages 1–6) internally. The unified consolidated envelope returned in Step 6a contains the final `findings[]` with full attribution. Pass the consolidated findings directly to the Product Manager; do NOT merge them again.
 
-**Native-only path:** Before the Product Manager reads the raw reviewer outputs, invoke the **findings-consolidator** sub-agent (Haiku-backed) with all reviewer outputs from Step 6a. The consolidator:
+**Native-only path:** merge the reviewer outputs yourself, straight into the prompt that launches the Product Manager. Launch no consolidator and write no separate list first. In that brief:
 
-- Deduplicates findings that multiple reviewers raised about the same issue
-- Groups findings by plan section
-- Sorts by severity
-- Preserves attribution (so PM knows which reviewer raised each finding)
-- Flags severity disagreements between reviewers
-
-Pass the consolidated findings list to the Product Manager instead of the raw reviewer outputs. If the consolidator flags a finding as a "potential duplicate" rather than merging, the PM resolves the ambiguity.
+- Keep every CRITICAL and HIGH finding, with its severity, plan section, issue, full suggestion and who raised it.
+- Merge two findings only when they describe the same problem in the same place. Name every reviewer who raised it and keep each different fix. If unsure, keep both and mark them "possible duplicate"; the PM decides.
+- When reviewers disagree on severity, use the higher one and say so. Never lower a severity.
+- Give each MEDIUM and LOW finding one line: section, problem, fix, who raised it.
+- Group by plan section, most severe first.
 
 **Step 6d: Product Manager Addresses Feedback**
 
-Launch a new Product Manager (launch rule, Step 4) with the consolidated findings (from the orchestrator envelope on the multi-model path, or from the findings-consolidator on the native-only path). It:
+Launch a new Product Manager (launch rule, Step 4) with the consolidated findings (from the orchestrator envelope on the multi-model path, or your merged brief on the native-only path). It:
 1. **Must address** all CRITICAL and HIGH findings (per `review_loops.min_severity_to_address` config)
 2. **May address** MEDIUM and LOW findings at its discretion
 3. **Has final say** on requirements content — if a reviewer suggests changing *what* to build, the PM decides. But feedback on *clarity* (is this task clear enough to execute?) carries high weight.
@@ -292,7 +287,7 @@ After the peer review loop completes, a new Product Manager (launch rule, Step 4
 
 ### 8. Finalize the Plan
 
-Remove the `<!-- DRAFT -->` marker from `@{plan_path}` to finalize.
+Read the finished plan in full, once, and correct anything contradictory or broken. Remove the `<!-- DRAFT -->` marker from `@{plan_path}` to finalize.
 
 ### 9. Update Project Files
 

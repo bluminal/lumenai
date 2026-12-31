@@ -150,6 +150,59 @@ describe('every Product Manager call is a new, foreground sub-agent', () => {
   });
 });
 
+// ── The main session merges findings and passes paths (docs/testing.md, "Lighter plan writing") ──
+
+describe('the main session merges findings itself and does not read the inputs in full', () => {
+  const section = (from: string, to: string) => {
+    const start = content.indexOf(from);
+    expect(start, from).toBeGreaterThan(-1);
+    const end = content.indexOf(to, start);
+    expect(end, to).toBeGreaterThan(start);
+    return content.slice(start, end);
+  };
+  const native = section('**Native-only path:** merge', '**Step 6d');
+
+  it('never invokes findings-consolidator', () => {
+    expect(content).not.toMatch(/findings[- ]consolidator/i);
+    expect(native).toContain('Launch no consolidator');
+  });
+
+  it.each([
+    ['keeps every serious finding, whole and attributed', /Keep every CRITICAL and HIGH finding, with its severity, plan section, issue, full suggestion and who raised it/],
+    ['merges only the same problem in the same place', /only when they describe the same problem in the same place/],
+    ['keeps each different fix', /keep each different fix/],
+    ['keeps both when unsure', /If unsure, keep both and mark them "possible duplicate"/],
+    ['never lowers a severity', /use the higher one and say so\. Never lower a severity/],
+    ['keeps MEDIUM and LOW findings too', /Give each MEDIUM and LOW finding one line/],
+  ])('the brief %s', (_name, rule) => {
+    expect(native).toMatch(rule);
+  });
+
+  it('the multi-model path still leaves merging to the orchestrator', () => {
+    expect(section('**Multi-model path:**', '**Native-only path:** merge')).toMatch(/orchestrator.*do NOT merge them again/s);
+  });
+
+  it('does not read the PRD or the first draft in full', () => {
+    expect(section('### 2. Read', '### 3. ')).toMatch(/Do NOT read it in full: the Product Manager and every reviewer read it from its path/);
+    expect(section('### 5.5. ', '### 6. ')).toContain('Do NOT read the draft in full');
+  });
+
+  it('an inline role still reads its files in full', () => {
+    expect(section('### 2. Read', '### 3. ')).toContain('A role you must perform inline still reads its files in full');
+  });
+
+  it('reviewers get paths, told to read the plan in full', () => {
+    const step = section('**Native-only active', '**Step 6b');
+    expect(step).toContain("- The plan's path (current version, to read in full)");
+    expect(step).toContain("- The PRD's path, for reference");
+    expect(step).toContain("1. The updated plan's path");
+  });
+
+  it('reads the finished plan once, in full, before removing the DRAFT marker', () => {
+    expect(section('### 8. Finalize', '### 9. ')).toMatch(/Read the finished plan in full, once.*Remove the `<!-- DRAFT -->` marker/s);
+  });
+});
+
 // ── Task 42: PM decision-and-revision flow unchanged ────────────────────────
 
 describe('write-implementation-plan.md — Task 42: PM flow unchanged', () => {

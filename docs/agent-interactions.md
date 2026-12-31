@@ -71,7 +71,6 @@ Agents are organized into four layers: **Orchestration** (drive commands and del
 | **Product Manager** | UX Researcher | User research to inform product decisions |
 | **Product Manager** | Metrics Analyst | Product metrics to inform roadmap decisions |
 | **`write-implementation-plan` command** | `scripts/lint-plan.mjs` (script, FR-HM26) | Pre-review structural audit (once per draft cycle) |
-| **`write-implementation-plan` command** | Findings Consolidator | Dedup/group/sort reviewer findings before PM reads them |
 | **`review-code` command** | Findings Consolidator | Dedup/group/sort findings from Code Reviewer, Security Reviewer, Performance Engineer, Design System Agent |
 | **`refine-requirements` command** | Findings Consolidator | Dedup/group/sort PRD reviewer findings before PM triages them |
 | **`write-rfc` command** | Findings Consolidator | Dedup/group/sort findings from Architect, PM, Tech Lead, Security Reviewer |
@@ -109,10 +108,14 @@ User → PM drafts plan → lint-plan.mjs (structural audit, script)
                           ├── Architect (feasibility, NFRs, architecture)
                           ├── Design System Agent (design tasks, UX impact)
                           └── Tech Lead (task clarity, parallelizability)
-                       → Findings Consolidator (dedup/group/sort, Haiku)
-                       → PM addresses consolidated findings (edits the plan in place)
-                       → Re-review if needed → PM removes the DRAFT marker to finalize
+                       → Command merges duplicate findings while writing the PM's brief
+                       → New PM addresses the brief (edits the plan in place)
+                       → Re-review if needed → Compactness pass by a new PM
+                       → Command reads the finished plan once, removes the DRAFT marker
 ```
+
+The command passes file paths and does not read the PRD or the first draft in
+full. On the multi-model path the orchestrator does the merging.
 
 ### `next-priority`
 
