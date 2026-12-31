@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - (synthex) record the lighter plan-writing results, undecided at the budget limit
 - (synthex) fix the design for the lighter plan-writing test before any paid run
 
+Background: [I Went Looking for Bloated Prompts. I Found a Bug.](https://ajbrown.org/blog/looking-for-bloated-prompts-found-a-bug)
+
 ## [synthex 2.13.2] - 2026-12-31
 
 ### Fixed
