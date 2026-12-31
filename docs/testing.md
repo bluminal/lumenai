@@ -1855,4 +1855,4 @@ and no paid run has been made with the final wording:
   not its full text, to match the rest of the change.
 - A role that has to be performed inline, on a host without sub-agents, still
   reads its files in full.
-- Two phrases are shorter, to stay inside the command's size limit.
+- A few phrases are shorter, to stay inside the command's size limit.
