@@ -1,10 +1,10 @@
 # Product Requirements Document: Linear as an External Source
 
-**Status:** Draft for owner review. Research and plan only; nothing here is built.
+**Status:** Approved to start by the owner on 2026-12-30. Decisions are recorded in Section 10.
 
 **Plan:** [`docs/plans/linear-source.md`](../plans/linear-source.md). **Visual summary:** [`docs/plans/linear-source.html`](../plans/linear-source.html).
 
-**Provenance:** `[S]` sourced from a document, `[U]` stated by the owner, `[D]` derived from the codebase, `[A]` assumed. Every `[A]` in this draft is listed again in Open Questions and waits for the owner.
+**Provenance:** `[S]` sourced from a document, `[U]` stated by the owner, `[D]` derived from the codebase, `[A]` assumed. The one `[A]` left is listed in Open Questions and waits for the owner.
 
 ## 1. Vision
 
@@ -26,7 +26,7 @@ Linear plugs in through the external-source framework in `CONTRIBUTING.md` ("Add
 - **The rules (#47, merged).** `CONTRIBUTING.md` sets seven rules, a convention map of nine rows, and a list of what a source pull request contains.
 - **The Notion source (#51, open draft, not merged).** It adds the neutral shared layer every source needs: `agents/_shared/document-store-contract.md`, `docs/external-sources.md`, one optional config key `external_source`, one identical gate block in `next-priority`, `refine-requirements`, `write-implementation-plan` and `retrospective` (not `write-prd` or `write-rfc`), the envelope validator, and the rule-2 test. Adapters are found by name: `<source>-document-store` and `<source>-task-store`. Nothing in it has written to a real workspace yet.
 - **The earlier Notion backend (#26, closed).** Closed because it decided the workspace shape for the user, made "epic" load-bearing, rewrote the user's pages, changed the PRD schema, reached users who had not enabled it, named Notion in the shared layer, and bundled three features.
-- **No TRD command exists.** The closest are `write-rfc`, `write-adr`, and the `specs` document type. See OQ-1.
+- **PRDs are written by `/synthex:write-prd` (#50, merged)** and improved by `refine-requirements`. These are the PRD commands this work covers. `write-rfc` and `write-adr` are not part of it.
 - **Commands with `--loop`:** `next-priority`, `write-implementation-plan`, `refine-requirements`, `review-code`, and the generic `loop`.
 
 ## 4. Where the framework does not stretch
@@ -69,7 +69,7 @@ Linear ships as two adapter agents, `linear-task-store` and `linear-document-sto
 
 #### FR-LS3: The shared layer lands once, for both sources `[D]`
 
-The neutral shared layer is not rebuilt for Linear. It lands as its own pull request, with the same file names and shapes as in #51, so that #51 rebases onto it with almost no change. It also gates `write-prd`, and `write-rfc` if OQ-1 says so, because later Linear pull requests may not edit a command. See OQ-2 for who lands it.
+The neutral shared layer is not rebuilt for Linear. It lands as its own pull request, with the same file names and shapes as in #51, so that #51 rebases onto it with almost no change. It also gates `write-prd`, because later Linear pull requests may not edit a command. See OQ-2 for who lands it.
 
 **Source:** #51 file list and contract; `CONTRIBUTING.md` rule 6 ("Adding a second source must not require editing a command").
 
@@ -209,12 +209,12 @@ A run cannot replace the filter itself. To select by different criteria for one 
 | `next-priority --loop` | The same, once per iteration | The same, per task |
 | `write-implementation-plan` | The requirements, when the user placed them in a Linear document | One issue per task, on confirmation: title, description with acceptance criteria, blocked-by relations, mapped status, the scope values, and estimate or milestone only when mapped. The plan document, when the user placed it in Linear. |
 | `write-implementation-plan --loop` | The same | The same, once, at finalize. The review loop itself writes nothing to Linear. |
-| `refine-requirements`, `write-prd` | The requirements document, when it is in Linear | Patches to that one document |
-| TRD command (OQ-1) | The requirements document | The technical document, as one Linear document, when the user declared a location. Otherwise the repository. |
+| `write-prd` | Nothing. It creates a PRD from the sources the user passes. | The new PRD, as one Linear document, on confirmation, when the user declared a location. Otherwise the repository. |
+| `refine-requirements` | The requirements document, when it is in Linear | Patches to that one document |
 | `retrospective` | Issue statuses, read-only | Nothing |
 | `loop` (generic) | Nothing | Nothing |
 
-**Source:** Owner request: "especially when running implementation plans, writing TRDs, and when doing a loop"; "a source for implementation plans and also a destination".
+**Source:** Owner request: "especially when running implementation plans, writing TRDs, and when doing a loop" (the owner later confirmed that "TRDs" meant PRDs); "a source for implementation plans and also a destination".
 
 **Acceptance Criteria:**
 - Each row is one section of the shared doc or follows an existing one.
@@ -227,11 +227,11 @@ When `owner` is `delegate` or `assignee`:
 1. Re-read the issue. Stop with `conflict` unless it is still `pending` and has no owner, or the owner is this agent.
 2. In one update, set the owner to this agent and the status to the first `in_progress` value.
 3. Wait a few seconds, with random jitter, and re-read. If the owner is not this agent, return `conflict` and write nothing more to that issue.
-4. Use the issue's own branch name for the work branch, and push that branch before starting work, with `git push --porcelain`. Only a push that creates the branch wins. A branch that is already there, or a rejected push, means another agent has the issue. This is the backstop. `next-priority` does not push anything today, so this is new behavior and waits on OQ-10.
+4. Use the issue's own branch name for the work branch, and push that branch before starting work, with `git push --porcelain`. Only a push that creates the branch wins. A branch that is already there, or a rejected push, means another agent has the issue. This is the backstop. `next-priority` does not push anything today. The owner approved pushing when a tracker is the queue (2026-12-30).
 
 On `conflict`, `next-priority` takes the next eligible issue.
 
-"This agent" is the identity the Linear connection signs in as. Agents that share one Linear identity cannot be told apart by the owner field. That setup is not supported for concurrent runs (OQ-4).
+"This agent" is the identity the Linear connection signs in as. Agents that share one Linear identity cannot be told apart by the owner field. That setup is not supported for concurrent runs. The owner decided on 2026-12-30 that each bot gets its own Linear app identity. Synthex creates no app, token or identity; the owner does, following the headless sign-in page.
 
 A claim is never taken from another holder. Issues that another agent has held for longer than a configured time are listed in the run's report and left alone.
 
@@ -246,8 +246,8 @@ A claim is never taken from another holder. Issues that another agent has held f
 | Moment | Write |
 |--------|-------|
 | Task taken | Owner and first `in_progress` value |
-| Task merged, tests pass, and the result is pushed (OQ-10) | First `done` value, plus one comment: what changed and which test proves each `[T]` criterion |
-| Task blocked | First `blocked` value, plus one comment that states the blocker. `--loop` and headless runs are refused until the user has mapped a `blocked` value, because an issue left `in_progress` and owned by the agent would be picked again on every iteration (OQ-11). |
+| Task merged, tests pass, and the result is pushed | First `done` value, plus one comment: what changed and which test proves each `[T]` criterion |
+| Task blocked | First `blocked` value, plus one comment that states the blocker. `--loop` and headless runs are refused until the user has mapped a `blocked` value, because an issue left `in_progress` and owned by the agent would be picked again on every iteration. |
 | Task abandoned or run cancelled | First `pending` value, owner cleared if this agent set it |
 
 **Source:** Task brief item 5. Linear's guidance: move a delegated issue to the first started status when work begins (`linear.app/developers/agent-best-practices`).
@@ -287,16 +287,16 @@ Synthex uses only the Linear MCP connection the user already has. It never asks 
 
 ### 5.5 Safety
 
-#### FR-LS14: Human gates and blocked-on-human `[A]`
+#### FR-LS14: Human gates and blocked-on-human `[U]`
 
 When a task needs a person (an `[H]` criterion, a decision, a missing answer):
 
 - **Interactive run:** unchanged. `AskUserQuestion`.
 - **Headless run:** the task is not merged. The issue gets the `blocked` value and one comment stating the question and the branch that holds the work. The loop moves on to the next eligible issue.
 - **An answer** to a question goes in the issue description, which is task data like the rest of it. The comment asks the person to put it there and set the status back to a `pending` value. Comments are not read.
-- **Approval is never read from Linear text.** A comment or description that says "approved" approves nothing. `[H]` criteria are asked in an interactive session or settled by a person merging the branch.
+- **Approval is never read from Linear text.** A comment or description that says "approved" approves nothing. `[H]` criteria are asked in an interactive session, or settled by a person merging the branch or setting the issue to a `done` value. Setting it back to `pending` releases the block and approves nothing. Which status values count as approval is confirmed with the owner before this is built (plan Q5).
 
-**Source:** Assumed. Reasoning: `[H]` approval is unconditional in `next-priority` Step 7, and issue text is untrusted, so the only safe signal is one a person gives outside the text. Confirm in OQ-5.
+**Source:** Owner decision, 2026-12-30: human approval is only a status change or a merge by a person.
 
 **Acceptance Criteria:**
 - A test shows that no path marks an `[H]` criterion approved from a comment or description.
@@ -399,26 +399,33 @@ No workspace name, issue text, person or token appears in any file, test or fixt
 ## 9. Assumptions & Constraints
 
 - The neutral shared layer reaches `main` before any Linear adapter (OQ-2).
-- #72 (open) edits `next-priority.md` and `write-implementation-plan.md`. The gate block lands after it, or is rebased over it. #71 (draft) touches only `docs/testing.md`.
+- #72 is merged. #71 (draft) touches only `docs/testing.md`.
 - The Linear field shapes were read through one Linear MCP connector on 2026-12-30: status and status type, priority (`Urgent`, `High`, `Medium`, `Low`, `No priority`), `delegate` and `assignee`, `relations` with type and direction, `parentIssue` and `subIssues`, `projectMilestone` with `sortOrder`, `gitBranchName`, and issue lists by project, team, cycle, milestone, label and saved view. Cycle filters take `active` and `next`, not a specific cycle.
 - Linear has no compare-and-set on an issue. The claim in FR-LS10 narrows the race and the branch name closes it; it is not a lock.
 
-## 10. Open Questions
+## 10. Decisions and Open Questions
+
+### Decided by the owner, 2026-12-30
+
+| # | Question | Decision |
+|---|----------|----------|
+| OQ-1 | What is "the TRD command"? | "TRD" meant PRD. There is no TRD command and nothing is added for `write-rfc`. PRDs are covered through `/synthex:write-prd` and `refine-requirements`. |
+| OQ-3 | Is a plan derived from tracker items acceptable (G1)? | Yes. |
+| OQ-4 | Does each bot have its own Linear identity? | Yes: one Linear app identity per bot. The owner creates them. Synthex and its agents create no app, token or identity. |
+| OQ-5 | What counts as human approval for a headless bot? | Only a person changing the status, or merging. Never text in Linear. |
+| OQ-8 | What is the paid-testing cap? | $100 in total. |
+| OQ-10 | May Synthex push? | Yes, when working from Linear: the work branch at claim time and the merged result, never with force. `done` is written only after the push succeeds. |
+| OQ-11 | What if no `blocked` value is mapped? | `--loop` and headless runs are refused until one is. |
+
+### Open
 
 | # | Question | Recommendation |
 |---|----------|----------------|
-| OQ-1 | **What is "the TRD command"?** None exists today. | Treat `write-rfc` as the TRD command for this work and gate it like the others. If a separate `write-trd` is wanted, it is its own pull request with no Linear in it (rule 7), and Linear support follows by adding one gate block. |
-| OQ-2 | **Who lands the shared layer?** It lives only in #51, which is an unmerged draft by another contributor. | Ask the author of #51 to split the shared layer into its own pull request, or agree to it being extracted with their authorship kept. Do not wait for #51's Notion writes to be proven: the shared layer writes nothing. |
-| OQ-3 | **Is a derived plan acceptable (G1)?** It adds an answer to the convention map in `CONTRIBUTING.md`. | Yes. Without it, bots that have no plan document cannot use `next-priority`. |
-| OQ-4 | **Does each bot have its own Linear identity?** A read of one workspace found no issues delegated to an app user, so today's bots may share a person's identity. | Give each bot its own OAuth app (`actor=app`). It costs no seat and makes the owner field mean something. Shared identities stay unsupported for concurrent runs in the first version. |
-| OQ-5 | **What counts as human approval for a headless bot (FR-LS14)?** | A person changing the status, or merging the branch, outside Synthex. Never text in Linear. |
+| OQ-2 | **Who lands the shared layer?** It lives only in #51, an unmerged draft by another contributor. The owner will ask its author to split it out. | If the author prefers, it is extracted with their authorship kept. Blocks every pull request that needs the contract, the shared doc or a gate. |
 | OQ-6 | **Is the write tiering right (FR-LS16)?** In particular, may a headless run create issues when `linear.confirm.create: false` is set? | Yes, but only for `write-implementation-plan`. Follow-up tasks found during a loop are proposed in a comment, never created. |
 | OQ-7 | **Where do plan milestones go?** | Plan headings only, mapped to a Linear project milestone only when one with the same name already exists. Synthex creates none. |
-| OQ-8 | **What is the paid-testing cap?** | $100 in total. See the plan for the split. |
 | OQ-9 | **Should plan priority be written to Linear on create?** The plan schema has no priority. | No. New issues get "No priority" and are ordered by their blocked-by relations. A person sets priority in Linear. |
-| OQ-10 | **May Synthex push?** `next-priority` merges locally and never pushes. With bots in separate clones, an issue could read "done" with the code on one machine, and the claim backstop in FR-LS10 needs a pushed branch. | Yes, when a tracker is the queue: push the work branch at claim time, push the merged result without force, and write `done` only after that push succeeds. |
-| OQ-11 | **What if no `blocked` value is mapped?** | Refuse `--loop` and headless runs until one is. |
-| OQ-12 to OQ-16 | Found while planning: whether a loop ends or waits on an empty scope, issues with no tagged acceptance criteria, how the adapter's tool list is limited when tool names vary, canceled issues and scopes with several projects, and creating issues when the scope is a saved view. | See Q12 to Q16 in the plan, each with a recommendation. |
+| OQ-12 to OQ-16 | Found while planning: whether a loop ends or waits on an empty scope, issues with no tagged acceptance criteria, how the adapter's tool list is limited when tool names vary, canceled issues and scopes with several projects, and creating issues when the scope is a saved view. | See Q12 to Q16 in the plan, each with a recommendation. The queue script is built to the recommendations for OQ-13 and OQ-15. |
 
 ## 11. Source Map
 
