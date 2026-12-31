@@ -66,7 +66,8 @@ A file with no frontmatter is fine. The whole file is the prompt body.
    orchestrator and merges their findings into its report
    (`docs/multi-model-decision.md`); a review routed to a standing pool does
    not run them at all (`docs/standing-pool-routing.md`).
-5. Findings flow through `findings-consolidator` with every other reviewer's, so
+5. Findings flow through `findings-consolidator` with every other reviewer's
+   (`write-implementation-plan` merges them itself, in its Step 6c brief), so
    they dedupe against them, contribute to the PASS/WARN/FAIL verdict, and
    appear under the same severity headings.
 

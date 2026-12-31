@@ -77,6 +77,14 @@ Candidates we deliberately did **not** decompose in this pass (flagged for later
 - **Test infrastructure eventually expands.** Each utility agent should get a schema validator and fixtures matching the pattern in `tests/schemas/`. This is follow-up work, not blocking.
 - **The pattern is extensible.** If future Opus agents (e.g., a future `vision-writer` or `spec-author`) exhibit the same reasoning-vs-execution split, they can adopt the same delegation pattern without changing the framework.
 
+### Amendment (2026-12-30): plan writing merges findings itself
+
+`write-implementation-plan` no longer calls `findings-consolidator` on its native path. The main session merges duplicate findings while it writes the Product Manager's brief, and it no longer reads the PRD or the first draft in full. `review-code`, `refine-requirements` and `write-rfc` still use the consolidator, and the multi-model path still merges inside its orchestrator.
+
+The reason is the measurement this ADR put off. The consolidator itself cost about $0.03 a run, but handing it the findings made the Opus main session write every finding out once for the consolidator and again for the Product Manager. In a test fixed in advance (`docs/testing.md`, "Lighter plan writing"), none of 84 serious findings was lost without it (75 replayed, 9 in a full run), and the two changes together saved about $1.10 a run, or 9.3%.
+
+The evidence on plan quality is thin: one full run per side on one document, scoring 9.0 of 12 with the change and 10.0 without it. That gap is within the spread of two earlier runs with identical settings (9.0 and 10.5), but a small loss cannot be ruled out. The other three commands were not tested, so this says nothing about them.
+
 ## Alternatives Considered
 
 | Alternative | Pros | Cons | Why Not |

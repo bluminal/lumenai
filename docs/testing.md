@@ -1585,3 +1585,274 @@ transcript under `~/.claude/projects/`.
 Not changed here. Options to consider: start sessions on the model the
 command expects, or have the long-running commands tell the driver to wait
 for sub-agents in the same turn.
+
+## Lighter plan writing: no findings-consolidator, fewer full reads
+
+Question: can `write-implementation-plan` drop the `findings-consolidator`
+step and two full reads by the main session, save money, and lose nothing that
+matters? Everything under "Fixed before any paid run" was committed before the
+first paid call and not changed afterwards. Results follow it.
+
+### Fixed before any paid run
+
+**The change under test**, against the command as shipped in 2.12.0. Nothing
+else differs between the two sides.
+
+- The main session does not read the requirements or the first draft in full.
+  It passes paths, and works from headings, the Product Manager's summary and
+  the lint output. It reads the whole plan once, at the end.
+- The main session merges duplicate findings itself, while it writes the brief
+  for the Product Manager. No `findings-consolidator` runs. The new Step 6c
+  text for the native-only path is:
+
+> Merge the reviewer outputs yourself, straight into the prompt that launches
+> the Product Manager. Launch no consolidator and write no separate list first.
+> In that brief:
+>
+> - Keep every CRITICAL and HIGH finding, with its severity, plan section,
+>   issue, full suggestion and who raised it.
+> - Merge two findings only when they describe the same problem in the same
+>   place. Name every reviewer who raised it and keep each different fix. If
+>   unsure, keep both and mark them "possible duplicate"; the PM decides.
+> - When reviewers disagree on severity, use the higher one and say so. Never
+>   lower a severity.
+> - Give each MEDIUM and LOW finding one line: section, problem, fix, who
+>   raised it.
+> - Group by plan section, most severe first.
+
+The earlier estimate was that this could save at most 11 to 13% of a run.
+
+**Budget.** $25 hard limit for everything: runs, failed runs and judging. A
+full run costs $8 to $10, so two complete pairs do not fit.
+
+**Can the finished Opus runs above be the baseline?** Only as a reference
+range. They used the plugin at `a487003`. The five agents other than
+`product-manager` are unchanged since then, but the command, the
+`product-manager` and the lint script are not: 2.12.0 starts a new Product
+Manager every time instead of resuming one. Comparing a new run with those
+runs would mix that change with this one. So one fresh run of each side is
+needed. The saved reviews can be reused, because the reviewers and the
+consolidator that produced them are unchanged.
+
+**Stage 1: the merge step alone, on saved findings.**
+
+- Cases: the 8 review cycles with the most CRITICAL and HIGH findings, out of
+  the 16 cycles saved from the six runs above (ties by run name). They hold 75
+  such findings, all HIGH, counting each reviewer's finding separately.
+- Before: the brief the main session really sent to the Product Manager in
+  that run, after the consolidator. Free, already on disk.
+- After: Opus at medium effort (the command's settings) gets the changed
+  command and the three raw reviews, and writes the brief.
+- An Opus judge sees the raw reviews and both briefs as X and Y, with the
+  position alternating. It grades each serious finding as kept, lost
+  (absent, or only below HIGH) or wrongly merged (folded into a different
+  problem so that its own problem or fix can no longer be acted on), and
+  whether the brief names the reviewer.
+- Every finding graded lost or wrongly merged, on either side, is then
+  checked by reading the review and the brief. So is any "kept" finding
+  whose task or decision numbers are mostly missing from the brief. A grade
+  is overturned only with a quote, and every one is listed in the results.
+- If stage 1 fails rule 1 below, stage 2 is not run.
+
+**Stage 2: one full run of each side at 2.12.0.**
+
+- Same requirements document (Synthex+), project copy, prompt and trimmed
+  plugin layout as the comparison above, taken from `v2.12.0`. Sessions start
+  with `--model opus`. One run at a time.
+- The "after" run goes first, ceiling $10.80. The "before" run gets what is
+  left after keeping $2.30 for judging. If that is under $9.80 the "before"
+  run is not started, and the result is "undecided". An outside watchdog
+  meters the transcripts; the run is not told about a limit.
+- The meter uses exact cache-read prices. On the finished runs it matches
+  the reported cost to within 1.2%.
+
+**Measures.**
+
+1. Serious findings lost or wrongly merged: stage 1, and every cycle of both
+   full runs, graded the same way.
+2. Hindsight coverage of the final plan: the 12-item list and method above.
+3. Blind preference between the two final plans: an Opus judge and a Sonnet
+   judge, each in both orders. A judge counts only if it names the same plan
+   in both orders.
+4. Total cost reported by the CLI, wall time and number of review cycles.
+5. Direct saving: main-session cost plus consolidator cost, before minus
+   after, as a share of the "before" total. This is the part the change
+   controls. It was very steady across the finished runs ($2.54 to $2.58 for
+   the main session), so it is much less noisy than the total.
+6. What the main session holds: its largest context in tokens, and whether it
+   read the requirements or the first draft in full anyway. In the finished
+   runs the peak was 188,000 to 196,000 tokens.
+
+**Pass rule.** All of:
+
+1. In stage 1 and in the "after" run, no CRITICAL or HIGH finding is lost or
+   wrongly merged. The count for "before" is reported beside it.
+2. The "after" run finishes, and leaves no CRITICAL or HIGH finding without
+   an answer from the Product Manager.
+3. Its hindsight score is not below the lowest of the "before" run and the two
+   finished Opus runs (10.5 and 9.0).
+4. The judges do not clearly prefer "before". They do if both count for
+   "before", or if one does with a "clear" margin in both orders and the
+   other does not count for "after".
+5. The direct saving is at least 5% of the "before" total, and the "after"
+   total is lower.
+6. The main session's peak is at least 30,000 tokens lower.
+
+If any fails, the change is not proposed.
+
+**What this can and cannot show.** Stage 1 can show whether the merge step
+drops or garbles serious findings, on 75 real ones. It replays that step in a
+short session, not behind 100,000 tokens of earlier work; only stage 2 tests
+that, on a few cycles. No review in this set raised a CRITICAL. Stage 2 is one
+run per side on one document. The two finished Opus runs differed by 1.5
+hindsight points with identical settings, so one pair can catch a large drop
+in plan quality but not a small one, and a small difference in total cost
+could be chance. The two halves of the change are tested together, so a
+failure in stage 2 does not say which half caused it.
+
+### Continuation, fixed before the second paid run
+
+The first part of the test ended undecided, because the "before" run did not
+fit in the $25 limit. The limit was then raised to $29 for everything, and
+$13.70 of it is already spent. Only the limit changes. The measures, the
+judging and the pass rule stay as fixed above, and all of the judging is still
+to be done.
+
+- The "before" run is the command exactly as shipped in 2.12.0. It stays
+  pinned to 2.12.0 although newer releases exist, so that both sides differ
+  only in the change under test.
+- $2.30 is kept for judging, so the run's ceiling is $12.70. That leaves $0.30
+  for what is still in progress when the watchdog stops a run.
+- If the run is stopped or fails, it is not repeated and the result stays
+  "undecided".
+
+### Results
+
+**Verdict: pass.** All six rules fixed in advance hold, so by the rule the
+change is proposed: drop the `findings-consolidator` step from native plan
+review, and stop the main session reading the requirements and first draft in
+full. The maintainer then chose to adopt it; see "Adopted" at the end.
+
+It is a narrow pass on quality. The two signs of plan quality both lean
+towards the shipped command, by less than the rule needs to count. See "How
+much one run per side can show".
+
+Both full runs used the plugin pinned at 2.12.0, although newer releases
+existed by the time of the second one, so that only the change under test
+differs. Same Claude Code version (2.1.358), document, prompt and layout.
+
+**Pass rule**
+
+| Rule | Result |
+|---|---|
+| 1. No serious finding lost or wrongly merged | Pass. 0 of 75 in stage 1, 0 of 9 in the "after" run |
+| 2. Run finishes, every serious finding answered | Pass |
+| 3. Hindsight score not below the lowest "before" | Pass, with no margin: 9.0, against 10.0 for the new "before" run and 10.5 and 9.0 for the finished Opus runs |
+| 4. Judges do not clearly prefer "before" | Pass. The Opus judge preferred "before" in both orders, but only by a "slight" margin. The Sonnet judge named a different plan in each order, so it does not count |
+| 5. Direct saving at least 5%, total lower | Pass. $1.10, or 9.3% of the "before" total; $9.87 against $11.83 |
+| 6. Peak at least 30,000 tokens lower | Pass. 72,846 lower |
+
+**Every measure for every run**
+
+| Measure | After (changed), 2.12.0 | Before (shipped), 2.12.0 | Finished Opus runs, older command |
+|---|---:|---:|---:|
+| Serious findings raised, by cycle | 8, 1, 0 | 10, 2, 1 | 9, 2, 2 and 6, 2, 5 |
+| Lost or wrongly merged | 0 of 9 | 0 of 13 | 0 of 15 in the two cycles used in stage 1 |
+| Hindsight score, of 12 | 9.0 | 10.0 | 10.5 and 9.0 |
+| Total cost | $9.87 | $11.83 | $9.49 and $9.59 |
+| Main session | $1.46 | $2.52 | $2.55 and $2.58 |
+| Consolidator | none | $0.03 | $0.02 and $0.03 |
+| Product Manager | $4.84 (4 launches) | $5.90 (5 launches) | $3.69 and $3.87 (one, resumed) |
+| Three reviewers | $3.58 | $3.38 | $3.23 and $3.09 |
+| Main session peak, tokens | 116,559 | 189,405 | 196,211 and 192,291 |
+| Requirements and first draft read in full | neither | both | both |
+| Review cycles | 3 | 3 | 3 and 3 |
+| Wall time, minutes | 22.5 | 30.2 | 21.8 and 24.2 |
+| Final plan, bytes | 50,717 | 52,777 | not compared |
+
+**Blind preference, all four calls**
+
+| Judge | "Before" shown first | "After" shown first | Counts for |
+|---|---|---|---|
+| Opus | before, slight | before, slight | before |
+| Sonnet | after, slight | before, slight | nobody: it chose the second plan both times |
+
+The Opus judge preferred the "before" plan for separate early probes with named
+fallbacks, a named person for the live runs, and live tests of failure
+recovery. It credited the "after" plan with a safer review gate and more
+concrete test cases. On the hindsight list "after" got partial where "before"
+got yes on three items (output formats defined once, loading the manifest in
+the real tool, hook paths that work from any folder), and the reverse on one
+(the internal probe command). Both missed one item.
+
+**Merging without the consolidator.** Every serious finding was graded kept and
+credited to the right reviewer, in stage 1 and in both full runs. The number
+check flagged nothing, so no grade had to be overturned. One caution: the
+replayed briefs in stage 1 were 15,600 to 19,900 characters, about twice as
+long as the ones the main session wrote in the "after" run (10,500, 7,800 and
+4,700). The 75 findings were tested under easier conditions than real use; the
+9 findings of the full run were not.
+
+**The real saving.** The change saves about $1.10 a run, 9.3%. That is a little
+under the 11 to 13% upper bound.
+
+- Roughly $0.65 comes from the merge step: the main session no longer retypes
+  every finding for the consolidator. Most of the rest comes from not reading
+  the two documents.
+- The full $1.96 gap between the two totals is not all due to the change. The
+  "before" run started a separate Product Manager for the final compactness
+  pass, as the command asks, for about $1.10 including the launch. The "after"
+  run folded that pass into the last revision. Nothing in the change asks for
+  that, so it may be chance.
+- Without that launch the direct saving would be $1.02, or 8.6%, and the
+  "after" total would still be the lower one. Rule 5 holds either way.
+
+**Spending.** $27.51 of the $29 limit. The limit was $25 at first, and the test
+stopped at $13.70 because the "before" run did not fit; the limit was then
+raised.
+
+| Part | Cost |
+|---|---:|
+| Stage 1, replay and judging, with $0.30 assumed for one interrupted call | $3.51 |
+| "After" run | $9.87 |
+| Judging the "after" run | $0.31 |
+| "Before" run | $11.83 |
+| Judging the "before" run | $0.39 |
+| Blind preference, four calls | $1.59 |
+
+**How much one run per side can show.**
+
+- Strong: the merge step does not drop serious findings. That rests on 75 real
+  findings from eight review cycles and 9 more from a full run.
+- Strong: the main session holds far less, and costs less. Its cost and peak
+  hardly moved between the three runs of the shipped steps ($2.52 to $2.58;
+  189,000 to 196,000 tokens), and the change is many times larger than that.
+- Weak: whether the plan is as good. Two finished runs with identical settings
+  scored 9.0 and 10.5, so a one-point gap is within chance. One judge's slight
+  preference on one pair is also weak. This pair rules out a collapse in
+  quality. It cannot rule out a small loss, and both signs point that way.
+- Weak: the size of the total saving, for the reason given above.
+
+**Not tested.** CRITICAL findings, since no reviewer raised one. Other
+documents, small plans, or runs with user answers. The two halves of the change
+apart. The multi-model path, which has its own merging. Other hosts. Releases
+after 2.12.0.
+
+**Changes on main during the test.** #50 shipped in 2.13.0 and #70 in 2.13.1.
+#50 adds rules for writing requirements to `product-manager.md`. #70 changes how
+the command decides whether multi-model review is on. Neither touches the steps
+tested, so neither affects this result.
+
+### Adopted
+
+The change was then made to the current command. ADR-002 records the decision.
+`findings-consolidator` stays, because `review-code`, `refine-requirements` and
+`write-rfc` use it. The wording differs from the tested text in these places,
+and no paid run has been made with the final wording:
+
+- It is fitted around the multi-model switch that #70 changed.
+- The list of what carries over between review cycles now says the plan's path,
+  not its full text, to match the rest of the change.
+- A role that has to be performed inline, on a host without sub-agents, still
+  reads its files in full.
+- A few phrases are shorter, to stay inside the command's size limit.
