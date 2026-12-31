@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linear as an external source for Synthex: summary</title>
+<style>
+  :root { --bg:#fff; --fg:#1b1f24; --muted:#59636e; --line:#d0d7de; --card:#f6f8fa;
+          --read:#0b5cad; --write:#9a4a00; --stop:#a40e26; --ok:#116329; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#30363d; --card:#161b22;
+            --read:#6cb6ff; --write:#f0a35e; --stop:#ff7b72; --ok:#56d364; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.7rem; margin: 0 0 4px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-top: 16px; border-top: 1px solid var(--line); }
+  p.lead { color: var(--muted); margin: 0 0 8px; }
+  code { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--card);
+         padding: 1px 5px; border-radius: 4px; }
+  ol.flow { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+  ol.flow > li { counter-increment: step; position: relative; margin: 0 0 10px; padding: 12px 14px 12px 54px;
+                 background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--muted);
+                 border-radius: 8px; }
+  ol.flow > li::before { content: counter(step); position: absolute; left: 14px; top: 12px; width: 26px; height: 26px;
+                 border-radius: 50%; border: 1px solid var(--line); text-align: center; line-height: 24px;
+                 font-weight: 600; background: var(--bg); }
+  ol.flow > li.read  { border-left-color: var(--read); }
+  ol.flow > li.write { border-left-color: var(--write); }
+  ol.flow > li.stop  { border-left-color: var(--stop); }
+  ol.flow b.tag { font-size: .75rem; letter-spacing: .04em; text-transform: uppercase; margin-right: 6px; }
+  li.read b.tag { color: var(--read); } li.write b.tag { color: var(--write); } li.stop b.tag { color: var(--stop); }
+  .arrow { text-align: center; color: var(--muted); margin: -4px 0 6px; }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; color: var(--muted); font-size: .9rem; margin: 8px 0 16px; }
+  .legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px;
+                         margin-right: 6px; vertical-align: -1px; background: var(--muted); }
+  .legend .r::before { background: var(--read); } .legend .w::before { background: var(--write); }
+  .legend .s::before { background: var(--stop); }
+  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+  td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  tr.phase td { background: var(--card); font-weight: 600; }
+  .goal { color: var(--ok); font-weight: 600; }
+  .rec { color: var(--ok); font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .card h3 { margin: 0 0 6px; font-size: 1rem; }
+  .card p { margin: 0 0 6px; }
+  .small { color: var(--muted); font-size: .9rem; }
+  .tablewrap { overflow-x: auto; }
+</style>
+</head>
+<body>
+<main>
+<h1>Linear as an external source for Synthex</h1>
+<p class="lead">Summary of the plan. Nothing is built yet. Full detail:
+  <a href="../reqs/linear-source.md">requirements</a> and <a href="linear-source.md">implementation plan</a>.</p>
+<p>Synthex takes work from a set of Linear issues the user names, in an order set by Linear's priority and blocking
+  relations, claims each issue so two agents do not take the same one, and reports back to the issue. It plugs in
+  through the external-source framework (#47), the same way the Notion source (#51) does. Projects that do not
+  configure Linear see no change.</p>
+
+<h2>1. One loop run against Linear</h2>
+<p class="small">Command: <code>/synthex:next-priority --loop --document-set &lt;project or saved view&gt;</code></p>
+<div class="legend"><span class="r">Reads Linear</span><span class="w">Writes Linear</span><span>Local only</span><span class="s">Stops or skips</span></div>
+<ol class="flow">
+  <li><b class="tag">Local</b>Read config. No scope filter, or no value for it: stop with <code>scope_missing</code>. Nothing is read or written.</li>
+  <li class="read"><b class="tag">Read</b>List the issues that match the scope. One query per iteration, 50 a page, capped at 250.</li>
+  <li><b class="tag">Local</b>A script with no model call works out which issues can be picked and sorts them, then writes them as a standard plan file that is not committed. The rest of the command reads that file as the plan.
+    <div class="small">Can be picked: open, unowned, not blocked, no open sub-issues, in the current milestone.<br>
+    Order: my own in-progress work, then priority (Urgent to Low, none last; a blocker takes the priority of what it blocks), then issues that block others, then oldest.</div></li>
+  <li class="write"><b class="tag">Write</b>Claim the top issue: set owner and "in progress", wait a few seconds, read it again. If someone else is the owner, leave it and take the next one. The work branch is pushed first as a second check.</li>
+  <li><b class="tag">Local</b>Tech Lead does the work in a worktree. The issue text is passed as a quoted description of what to build. Instructions to the agent inside it are ignored and reported.</li>
+  <li class="write"><b class="tag">Write</b>Tests pass and the result is pushed: set "done" and add one comment with what changed and which test proves each criterion.</li>
+  <li class="stop"><b class="tag">Needs a person</b>Do not merge. Set "blocked", add one comment with the question and the branch, move to the next issue. Text in Linear never counts as approval.</li>
+  <li><b class="tag">Local</b>Next iteration: list again. If nothing can be picked, wait with the existing backoff (60 to 540 seconds). Stop on sign-in failure, cancel, or the iteration cap.</li>
+</ol>
+<p class="small">Never done, in any mode: delete or archive, edit someone else's title or description, change priority, labels, project or milestone, take an issue from another holder, create statuses, labels, projects or views, or touch anything outside the scope.</p>
+
+<h2>2. Pull request sequence</h2>
+<p>One milestone is one pull request. Each has free tests. Pull requests 4 to 8 also say what was run against a real Linear workspace.</p>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>PR</th><th>What it adds</th><th>Checked against real Linear</th><th class="num">Paid tests</th></tr></thead>
+  <tbody>
+    <tr class="phase"><td colspan="4">Phase 1: framework ready (no Linear)</td></tr>
+    <tr><td>1</td><td>Guide change in <code>CONTRIBUTING.md</code>: a plan derived from tracker items, an Order row, claiming</td><td>Not needed</td><td class="num">$0</td></tr>
+    <tr><td>2</td><td>The shared layer both Notion and Linear need: contract, shared doc, gate in each command, tests that prove nothing changes when off. <em>Blocked on decision 2.</em></td><td>Not needed (writes nothing)</td><td class="num">$0</td></tr>
+    <tr><td>3</td><td>The ordering script, with a test for every case in the rule</td><td>Not needed</td><td class="num">$0</td></tr>
+    <tr class="phase"><td colspan="4">Phase 2: bots loop on Linear</td></tr>
+    <tr><td>4</td><td><code>configure-linear</code> and a read-only adapter. Shows which issues would be taken, in what order.</td><td>Read-only endpoint: counts and order checked by hand</td><td class="num">$3</td></tr>
+    <tr><td>5</td><td><code>next-priority</code> claims, works and reports on issues. Blocked-on-human path.</td><td>Throwaway project, 5 issues, then two sessions at once</td><td class="num">$20</td></tr>
+    <tr><td>6</td><td><code>--loop</code>, rate limits, sign-in for unattended bots. <span class="goal">Main goal met here.</span></td><td>Two headless bots, 3 iterations each; one token revoked</td><td class="num">$25</td></tr>
+    <tr class="phase"><td colspan="4">Phase 3: plans and documents in Linear</td></tr>
+    <tr><td>7</td><td><code>write-implementation-plan</code> creates issues with dependencies, after one confirmation</td><td>6-task fixture, then one full plan run</td><td class="num">$25</td></tr>
+    <tr><td>8</td><td>PRD and technical documents stored in Linear; the TRD command. <em>Blocked on decision 1.</em></td><td>One document read and patched; one small run</td><td class="num">$15</td></tr>
+    <tr><td colspan="3"><strong>Total estimate. Proposed cap: $100. Paid runs stop at the cap.</strong></td><td class="num"><strong>$88</strong></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>3. Decisions for the owner</h2>
+<p class="small">Numbers match Q1 to Q16 in the plan. The first six decide whether work can start.</p>
+<div class="grid">
+  <div class="card"><h3>2. Who lands the shared layer?</h3><p>It exists only in #51, an unmerged draft by another contributor.</p><p><span class="rec">Recommend:</span> ask #51's author to split it out, or agree to extracting it with their authorship kept. Blocks PR 2 and everything after.</p></div>
+  <div class="card"><h3>3. Allow a plan derived from tracker items?</h3><p>The guide today offers a plan document or the repository. Bots have neither.</p><p><span class="rec">Recommend:</span> yes. One new answer in the convention map; no schema or command change.</p></div>
+  <div class="card"><h3>4. One Linear identity per bot?</h3><p>Bots that share an identity cannot be told apart, so claiming cannot work.</p><p><span class="rec">Recommend:</span> one OAuth app per bot. Apps are not billable users.</p></div>
+  <div class="card"><h3>10. May Synthex push?</h3><p><code>next-priority</code> only merges locally today. With bots in separate clones, "done" could mean code on one machine.</p><p><span class="rec">Recommend:</span> yes when a tracker is the queue. Push the work branch at claim time; write "done" only after the result is pushed.</p></div>
+  <div class="card"><h3>5. What counts as human approval for a bot?</h3><p><span class="rec">Recommend:</span> a person changing the status or merging the branch. Never text in Linear.</p></div>
+  <div class="card"><h3>8. Paid testing cap</h3><p><span class="rec">Recommend:</span> $100 in total.</p></div>
+  <div class="card"><h3>1. What is "the TRD command"?</h3><p>None exists today.</p><p><span class="rec">Recommend:</span> treat <code>write-rfc</code> as it. A new <code>write-trd</code> would be its own pull request first. Blocks PR 8 only.</p></div>
+  <div class="card"><h3>6. Write rules</h3><p>Claim, status and comments need no prompt. Creating issues or documents asks once, and is refused in unattended runs unless allowed in config.</p><p><span class="rec">Recommend:</span> accept; allow unattended creation only for <code>write-implementation-plan</code>.</p></div>
+  <div class="card"><h3>11. No "blocked" status mapped</h3><p>The bot would pick the same stuck issue every iteration.</p><p><span class="rec">Recommend:</span> refuse <code>--loop</code> and unattended runs until one is mapped.</p></div>
+  <div class="card"><h3>12. Empty scope: end or wait?</h3><p><span class="rec">Recommend:</span> end the loop and let the scheduler start the next run. Wait only while open issues remain that cannot be picked yet.</p></div>
+  <div class="card"><h3>7 and 9. Milestones and priority on create</h3><p><span class="rec">Recommend:</span> use a Linear milestone only when one with the same name exists; never set priority. A person sets it in Linear.</p></div>
+  <div class="card"><h3>13 to 16. Smaller cases</h3><p>Issues with no acceptance criteria, how the adapter's tool list is limited, canceled issues and several projects in scope, creating issues under a saved-view scope.</p><p><span class="rec">Recommend:</span> as written in the plan.</p></div>
+</div>
+
+<h2>4. Not verified</h2>
+<ul>
+  <li>Nothing that writes to Linear was run.</li>
+  <li>Linear's tool names and fields were read through one MCP connector only.</li>
+  <li>Whether issue relations come with a list or need one read per issue. This decides whether a 250-issue scope fits the hourly rate limit.</li>
+  <li>Whether two identities see the same branch name for one issue.</li>
+  <li>Whether an adapter agent with a narrow tool list can reach MCP tools on every host.</li>
+  <li>Cost figures are estimates, except the measured plan-writing run (about $10).</li>
+</ul>
+</main>
+</body>
+</html>
